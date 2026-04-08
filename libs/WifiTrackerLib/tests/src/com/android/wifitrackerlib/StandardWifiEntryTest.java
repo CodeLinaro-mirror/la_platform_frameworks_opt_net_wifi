@@ -85,6 +85,7 @@ import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 import android.util.ArraySet;
+import android.util.Log;
 
 import androidx.core.os.BuildCompat;
 
@@ -2466,5 +2467,76 @@ public class StandardWifiEntryTest {
 
         // Should return false
         assertThat(entry.isAutoJoinEnabled()).isFalse();
+    }
+
+    @Test
+    public void testUpdateConfig_privateAndSharedConfigs_prefersPrivateWhenDisconnected() {
+        WifiConfiguration sharedConfig = new WifiConfiguration();
+        sharedConfig.SSID = "\"ssid\"";
+        sharedConfig.setSecurityParams(WifiConfiguration.SECURITY_TYPE_PSK);
+        sharedConfig.shared = true;
+        sharedConfig.networkId = 1;
+        WifiConfiguration privateConfig = new WifiConfiguration();
+        privateConfig.SSID = "\"ssid\"";
+        privateConfig.setSecurityParams(WifiConfiguration.SECURITY_TYPE_PSK);
+        privateConfig.shared = false;
+        privateConfig.networkId = 2;
+
+        StandardWifiEntry entry = new StandardWifiEntry(
+                mMockInjector, mTestHandler,
+                ssidAndSecurityTypeToStandardWifiEntryKey("ssid", SECURITY_TYPE_PSK),
+                List.of(privateConfig, sharedConfig), null, mMockWifiManager,
+                false /* forSavedNetworksPage */);
+
+        // Should prefer private config regardless of order of update.
+        entry.updateConfig(Arrays.asList(sharedConfig, privateConfig));
+        assertThat(entry.getWifiConfiguration().networkId).isEqualTo(2);
+        assertThat(entry.getWifiConfiguration().shared).isFalse();
+
+        entry.updateConfig(Arrays.asList(privateConfig, sharedConfig));
+        assertThat(entry.getWifiConfiguration().networkId).isEqualTo(2);
+        assertThat(entry.getWifiConfiguration().shared).isFalse();
+    }
+
+    @Test
+    public void testUpdateConfig_privateAndSharedConfigs_prefersConnectedNetworkId() {
+        WifiConfiguration sharedConfig = new WifiConfiguration();
+        sharedConfig.SSID = "\"ssid\"";
+        sharedConfig.setSecurityParams(WifiConfiguration.SECURITY_TYPE_PSK);
+        sharedConfig.shared = true;
+        sharedConfig.networkId = 1;
+        WifiConfiguration privateConfig = new WifiConfiguration();
+        privateConfig.SSID = "\"ssid\"";
+        privateConfig.setSecurityParams(WifiConfiguration.SECURITY_TYPE_PSK);
+        privateConfig.shared = false;
+        privateConfig.networkId = 2;
+
+        StandardWifiEntry entry = new StandardWifiEntry(
+                mMockInjector, mTestHandler,
+                ssidAndSecurityTypeToStandardWifiEntryKey("ssid", SECURITY_TYPE_PSK),
+                List.of(privateConfig, sharedConfig), null, mMockWifiManager,
+                false /* forSavedNetworksPage */);
+        Log.i("QQQ", "Entry: " + entry);
+        assertThat(entry.isSaved()).isTrue();
+
+        // Mock being connected to the shared network
+        when(mMockWifiInfo.getCurrentSecurityType()).thenReturn(SECURITY_TYPE_PSK);
+        when(mMockWifiInfo.getNetworkId()).thenReturn(sharedConfig.networkId);
+        when(mMockWifiManager.getConnectionInfo()).thenReturn(mMockWifiInfo);
+        entry.onNetworkCapabilitiesChanged(mMockNetwork, mMockNetworkCapabilities);
+
+        // Connected to shared: Should prefer sharedConfig because its networkId matches.
+        // updateConfig will now call mWifiManager.getConnectionInfo() to pick up the connection.
+        assertThat(entry.getWifiConfiguration().networkId).isEqualTo(1);
+        assertThat(entry.getWifiConfiguration().shared).isTrue();
+
+        // Mock being connected to the private network
+        when(mMockWifiInfo.getNetworkId()).thenReturn(privateConfig.networkId);
+        when(mMockWifiManager.getConnectionInfo()).thenReturn(mMockWifiInfo);
+        entry.onNetworkCapabilitiesChanged(mMockNetwork, mMockNetworkCapabilities);
+
+        // Connected to private: Should prefer privateConfig because its networkId matches.
+        assertThat(entry.getWifiConfiguration().networkId).isEqualTo(2);
+        assertThat(entry.getWifiConfiguration().shared).isFalse();
     }
 }
