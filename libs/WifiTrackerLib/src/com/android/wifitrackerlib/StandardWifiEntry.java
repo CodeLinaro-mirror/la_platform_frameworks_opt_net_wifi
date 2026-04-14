@@ -115,9 +115,8 @@ public class StandardWifiEntry extends WifiEntry {
 
     // Map of security type to matching scan results
     @NonNull private final Map<Integer, List<ScanResult>> mMatchingScanResults = new ArrayMap<>();
-    // Map of security type to matching WifiConfiguration
-    // TODO: Change this to single WifiConfiguration once we can get multiple security type configs.
-    @NonNull private final Map<Integer, WifiConfiguration> mMatchingWifiConfigs = new ArrayMap<>();
+    // List of matching WifiConfigurations
+    @NonNull private final List<WifiConfiguration> mMatchingWifiConfigs = new ArrayList<>();
 
     // List of the target scan results to be displayed. This should match the highest available
     // security from all of the matched WifiConfigurations.
@@ -210,8 +209,13 @@ public class StandardWifiEntry extends WifiEntry {
                         == Utils.DISABLED_TRANSITION_DISABLE_INDICATION) {
                     for (int upgradeType : List.of(SECURITY_TYPE_SAE, SECURITY_TYPE_OWE)) {
                         if (!mMatchingScanResults.containsKey(upgradeType)) continue;
-                        if (!mMatchingWifiConfigs.containsKey(upgradeType)) continue;
-                        configToDescribe = mMatchingWifiConfigs.get(upgradeType);
+                        for (WifiConfiguration config : mMatchingWifiConfigs) {
+                            if (getSecurityTypesFromWifiConfiguration(config)
+                                    .contains(upgradeType)) {
+                                configToDescribe = config;
+                                break;
+                            }
+                        }
                     }
                 }
                 connectedStateDescription = getDisconnectedDescription(mInjector, mContext,
@@ -867,7 +871,7 @@ public class StandardWifiEntry extends WifiEntry {
                                     + ", Config: " + config);
                 }
                 if (isSecurityTypeSupported(securityType)) {
-                    mMatchingWifiConfigs.put(securityType, config);
+                    mMatchingWifiConfigs.add(config);
                 }
             }
         }
@@ -898,6 +902,51 @@ public class StandardWifiEntry extends WifiEntry {
         }
     }
 
+    // Suppress NewApi lint to use WifiConfiguration.shared, which was promoted from @SystemApi to
+    // public.
+    @SuppressLint("NewApi")
+    private void updateTargetWifiConfig() {
+        if (mMatchingWifiConfigs.isEmpty()) {
+            mTargetWifiConfig = null;
+            return;
+        }
+
+        // Gather candidate configs matching the current security type
+        int targetSecurity = getSingleSecurityTypeFromMultipleSecurityTypes(mTargetSecurityTypes);
+        List<WifiConfiguration> candidateConfigs = new ArrayList<>();
+        for (WifiConfiguration config : mMatchingWifiConfigs) {
+            if (getSecurityTypesFromWifiConfiguration(config).contains(targetSecurity)) {
+                candidateConfigs.add(config);
+            }
+        }
+        if (candidateConfigs.isEmpty()) {
+            mTargetWifiConfig = null;
+            return;
+        }
+
+        // Always use the config matching the connected network ID.
+        int connectedNetId = (mWifiInfo != null)
+                ? mWifiInfo.getNetworkId() : WifiConfiguration.INVALID_NETWORK_ID;
+        if (connectedNetId != WifiConfiguration.INVALID_NETWORK_ID) {
+            for (WifiConfiguration config : candidateConfigs) {
+                if (config.networkId == connectedNetId) {
+                    mTargetWifiConfig = config;
+                    return;
+                }
+            }
+        }
+
+        // Prefer the private config in case there is a matching shared config.
+        for (WifiConfiguration config : candidateConfigs) {
+            if (!config.shared) {
+                mTargetWifiConfig = config;
+                return;
+            }
+        }
+
+        mTargetWifiConfig = candidateConfigs.get(0);
+    }
+
     @Override
     protected synchronized void updateSecurityTypes() {
         mTargetSecurityTypes.clear();
@@ -908,7 +957,10 @@ public class StandardWifiEntry extends WifiEntry {
             }
         }
 
-        Set<Integer> configSecurityTypes = mMatchingWifiConfigs.keySet();
+        Set<Integer> configSecurityTypes = new ArraySet<>();
+        for (WifiConfiguration config : mMatchingWifiConfigs) {
+            configSecurityTypes.addAll(getSecurityTypesFromWifiConfiguration(config));
+        }
 
         // Handle the edge case where the config does not match any of the scans (e.g. config is
         // SAE-only but the scans are PSK-only. In this case, we want to target the security type of
@@ -940,10 +992,8 @@ public class StandardWifiEntry extends WifiEntry {
             mTargetSecurityTypes.addAll(mKey.getScanResultKey().getSecurityTypes());
         }
 
-        // The target wifi config should match the security type we return in getSecurity(), since
-        // clients (QR code/DPP, modify network page) may expect them to match.
-        mTargetWifiConfig = mMatchingWifiConfigs.get(
-                getSingleSecurityTypeFromMultipleSecurityTypes(mTargetSecurityTypes));
+        updateTargetWifiConfig();
+
         // Collect target scan results in a set to remove duplicates when one scan matches multiple
         // security types.
         Set<ScanResult> targetScanResultSet = new ArraySet<>();
@@ -977,7 +1027,7 @@ public class StandardWifiEntry extends WifiEntry {
         if (wifiInfo.isPasspointAp() || wifiInfo.isOsuAp()) {
             return false;
         }
-        for (WifiConfiguration config : mMatchingWifiConfigs.values()) {
+        for (WifiConfiguration config : mMatchingWifiConfigs) {
             if (config.networkId == wifiInfo.getNetworkId()) {
                 return true;
             }
