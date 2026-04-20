@@ -34,7 +34,7 @@ import androidx.annotation.Nullable;
  * Clients may wish to provide their own implementation of these methods when copying this
  * library over to their own codebase.
  */
-class NonSdkApiWrapper {
+public class NonSdkApiWrapper {
     private NonSdkApiWrapper() {
         // Empty constructor to make this class non-instantiable.
     }
@@ -42,7 +42,7 @@ class NonSdkApiWrapper {
     /**
      * Starts the System captive portal app.
      */
-    static void startCaptivePortalApp(
+    public static void startCaptivePortalApp(
             @NonNull ConnectivityManager connectivityManager, @NonNull Network network) {
         return;
     }
@@ -50,7 +50,7 @@ class NonSdkApiWrapper {
     /**
      * Find the annotation of specified id in rawText and linkify it with helpUriString.
      */
-    static CharSequence linkifyAnnotation(Context context, CharSequence rawText, String id,
+    public static CharSequence linkifyAnnotation(Context context, CharSequence rawText, String id,
             String helpUriString) {
         // TODO(b/162368129): Should SUW be concerned with annotation linking?
         return rawText;
@@ -59,7 +59,7 @@ class NonSdkApiWrapper {
     /**
      * Returns whether or not the device is in retail demo mode.
      */
-    static boolean isDemoMode(@NonNull Context context) {
+    public static boolean isDemoMode(@NonNull Context context) {
         // This should be false since SUW is not used in demo mode.
         return false;
     }
@@ -67,7 +67,7 @@ class NonSdkApiWrapper {
     /**
      * Returns true if the WifiInfo is for the primary network, false otherwise.
      */
-    static boolean isPrimary(@NonNull WifiInfo wifiInfo) {
+    public static boolean isPrimary(@NonNull WifiInfo wifiInfo) {
         // TODO(b/230643853): WifiInfo.isPrimary() currently requires NETWORK_SETTINGS permission to
         //                    access, which SUW does not hold. Always return true (WifiTracker1
         //                    behavior) until SUW can access this field.
@@ -77,7 +77,7 @@ class NonSdkApiWrapper {
     /**
      * Returns true if the NetworkCapabilities is OEM_PAID or OEM_PRIVATE
      */
-    static boolean isOemCapabilities(@NonNull NetworkCapabilities capabilities) {
+    public static boolean isOemCapabilities(@NonNull NetworkCapabilities capabilities) {
         // SUW can't access NET_CAPABILITY_OEM_PAID or NET_CAPABILITY_OEM_PRIVATE since they aren't
         // public APIs. Return false here since we don't need to worry about secondary OEM networks
         // in SUW for now.
@@ -88,7 +88,8 @@ class NonSdkApiWrapper {
      * Returns the {@link WifiSsidPolicy} of the device.
      */
     @Nullable
-    static WifiSsidPolicy getWifiSsidPolicy(@NonNull DevicePolicyManager devicePolicyManager) {
+    public static WifiSsidPolicy getWifiSsidPolicy(
+            @NonNull DevicePolicyManager devicePolicyManager) {
         // Return null since SUW does not have QUERY_ADMIN_POLICY permission.
         return null;
     }
@@ -96,7 +97,7 @@ class NonSdkApiWrapper {
     /**
      * Whether Android Wifi V Apis flag is enabled.
      */
-    static boolean isAndroidVWifiApiEnabled() {
+    public static boolean isAndroidVWifiApiEnabled() {
         // Google3 can't access trunk stable flags, so default to false.
         return false;
     }
@@ -104,15 +105,15 @@ class NonSdkApiWrapper {
     /**
      * Whether the hotspot network unknown status resets connecting state flag is enabled.
      */
-    static boolean isHotspotNetworkUnknownStatusResetsConnectingStateEnabled() {
+    public static boolean isHotspotNetworkUnknownStatusResetsConnectingStateEnabled() {
         // Google3 can't access trunk stable flags, so default to false.
         return false;
     }
 
     /**
-     * Whether the hotspot network entry connecting state for details page flag is enabled.
+     * hotspot network entry connecting state for details page flag is enabled.
      */
-    static boolean isHotspotNetworkConnectingStateForDetailsPageEnabled() {
+    public static boolean isHotspotNetworkConnectingStateForDetailsPageEnabled() {
         // Google3 can't access trunk stable flags, so default to false.
         return false;
     }
@@ -120,17 +121,17 @@ class NonSdkApiWrapper {
     /**
      * Whether the WifiStateChangedListener flag is enabled.
      */
-    static boolean isWifiStateChangedListenerEnabled() {
+    public static boolean isWifiStateChangedListenerEnabled() {
         // Google3 can't access trunk stable flags, so default to false.
         return false;
     }
 
-    static boolean isMultiUserWifiEnhancementEnabled() {
+    public static boolean isMultiUserWifiEnhancementEnabled() {
         // Google3 can't access trunk stable flags, so default to false.
         return false;
     }
 
-    static boolean isMloLinkSpeedApiEnabled() {
+    public static boolean isMloLinkSpeedApiEnabled() {
         // Google3 can't access trunk stable flags, so default to false.
         return false;
     }

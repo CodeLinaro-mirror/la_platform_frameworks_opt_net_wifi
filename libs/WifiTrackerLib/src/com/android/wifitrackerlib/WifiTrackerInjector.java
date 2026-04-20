@@ -86,7 +86,7 @@ public class WifiTrackerInjector {
         }
     }
 
-    @NonNull Context getContext() {
+    @NonNull public Context getContext() {
         return mContext;
     }
 
@@ -94,11 +94,11 @@ public class WifiTrackerInjector {
      * Returns the common clock used for timing operations, such as scan result timeouts and
      * "recently disconnected" status.
      */
-    @NonNull Clock getClock() {
+    @NonNull public Clock getClock() {
         return mClock;
     }
 
-    boolean isDemoMode() {
+    public boolean isDemoMode() {
         return mIsDemoMode;
     }
 
@@ -113,7 +113,7 @@ public class WifiTrackerInjector {
     /**
      * Returns the set of package names which we should not show attribution annotations for.
      */
-    @NonNull Set<String> getNoAttributionAnnotationPackages() {
+    @NonNull public Set<String> getNoAttributionAnnotationPackages() {
         return mNoAttributionAnnotationPackages;
     }
 
