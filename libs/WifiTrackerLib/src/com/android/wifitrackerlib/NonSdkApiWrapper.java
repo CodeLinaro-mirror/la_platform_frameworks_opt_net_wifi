@@ -51,7 +51,7 @@ import com.android.settingslib.HelpUtils;
  * Clients of WifiTrackerLib that can only access SDK APIs should use SdkWifiTrackerLib, which
  * replaces this class with the version found in WifiTrackerLib/sdk_src/../NonSdkApiWrapper.java.
  */
-class NonSdkApiWrapper {
+public class NonSdkApiWrapper {
     private NonSdkApiWrapper() {
         // Empty constructor to make this class non-instantiable.
     }
@@ -59,7 +59,7 @@ class NonSdkApiWrapper {
     /**
      * Starts the System captive portal app.
      */
-    static void startCaptivePortalApp(
+    public static void startCaptivePortalApp(
             @NonNull ConnectivityManager connectivityManager, @NonNull Network network) {
         connectivityManager.startCaptivePortalApp(network);
     }
@@ -67,7 +67,7 @@ class NonSdkApiWrapper {
     /**
      * Find the annotation of specified id in rawText and linkify it with helpUriString.
      */
-    static CharSequence linkifyAnnotation(Context context, CharSequence rawText, String id,
+    public static CharSequence linkifyAnnotation(Context context, CharSequence rawText, String id,
             String helpUriString) {
         // Return original string when helpUriString is empty.
         if (TextUtils.isEmpty(helpUriString)) {
@@ -99,21 +99,21 @@ class NonSdkApiWrapper {
     /**
      * Returns whether or not the device is in retail demo mode.
      */
-    static boolean isDemoMode(@NonNull Context context) {
+    public static boolean isDemoMode(@NonNull Context context) {
         return UserManager.isDeviceInDemoMode(context);
     }
 
     /**
      * Returns true if the WifiInfo is for the primary network, false otherwise.
      */
-    static boolean isPrimary(@NonNull WifiInfo wifiInfo) {
+    public static boolean isPrimary(@NonNull WifiInfo wifiInfo) {
         return wifiInfo.isPrimary();
     }
 
     /**
      * Returns true if the NetworkCapabilities is OEM_PAID or OEM_PRIVATE
      */
-    static boolean isOemCapabilities(@NonNull NetworkCapabilities capabilities) {
+    public static boolean isOemCapabilities(@NonNull NetworkCapabilities capabilities) {
         return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_OEM_PAID)
                 || capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_OEM_PRIVATE);
     }
@@ -122,7 +122,8 @@ class NonSdkApiWrapper {
      * Returns the {@link WifiSsidPolicy} of the device.
      */
     @Nullable
-    static WifiSsidPolicy getWifiSsidPolicy(@NonNull DevicePolicyManager devicePolicyManager) {
+    public static WifiSsidPolicy getWifiSsidPolicy(
+            @NonNull DevicePolicyManager devicePolicyManager) {
         if (BuildCompat.isAtLeastT()) {
             return devicePolicyManager.getWifiSsidPolicy();
         }
@@ -132,7 +133,7 @@ class NonSdkApiWrapper {
     /**
      * Whether Android Wifi V Apis flag is enabled.
      */
-    static boolean isAndroidVWifiApiEnabled() {
+    public static boolean isAndroidVWifiApiEnabled() {
         // Google3 can't access trunk stable flags, so default to false.
         return BuildCompat.isAtLeastV();
     }
@@ -140,25 +141,25 @@ class NonSdkApiWrapper {
     /**
      * Whether the hotspot network unknown status resets connecting state flag is enabled.
      */
-    static boolean isHotspotNetworkUnknownStatusResetsConnectingStateEnabled() {
+    public static boolean isHotspotNetworkUnknownStatusResetsConnectingStateEnabled() {
         return hotspotNetworkUnknownStatusResetsConnectingState();
     }
 
     /**
      * Whether the hotspot network entry connecting state for details page flag is enabled.
      */
-    static boolean isHotspotNetworkConnectingStateForDetailsPageEnabled() {
+    public static boolean isHotspotNetworkConnectingStateForDetailsPageEnabled() {
         return hotspotNetworkConnectingStateForDetailsPage();
     }
 
     /**
      * Whether the WifiStateChangedListener flag is enabled.
      */
-    static boolean isWifiStateChangedListenerEnabled() {
+    public static boolean isWifiStateChangedListenerEnabled() {
         return wifiStateChangedListener();
     }
 
-    static boolean isMultiUserWifiEnhancementEnabled() {
+    public static boolean isMultiUserWifiEnhancementEnabled() {
         // TODO: b/449013275 Add SDK check here
         // (i.e. Build.VERSION.SDK_INT > Build.VERSION_CODES.BAKLAVA)
         return multiUserWifiEnhancement();
@@ -167,7 +168,7 @@ class NonSdkApiWrapper {
     /**
      * Whether the MLO link speed API flag is enabled.
      */
-    static boolean isMloLinkSpeedApiEnabled() {
+    public static boolean isMloLinkSpeedApiEnabled() {
         return mloLinkSpeedApi();
     }
 }
