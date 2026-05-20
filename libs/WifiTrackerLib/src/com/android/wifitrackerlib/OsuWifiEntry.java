@@ -16,6 +16,8 @@
 
 package com.android.wifitrackerlib;
 
+import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY;
+
 import static androidx.core.util.Preconditions.checkNotNull;
 
 import static com.android.wifitrackerlib.Utils.getBestScanResultByLevel;
@@ -83,6 +85,7 @@ class OsuWifiEntry extends WifiEntry {
             mHasAddConfigUserRestriction = mUserManager.hasUserRestriction(
                     UserManager.DISALLOW_ADD_WIFI_CONFIG);
         }
+        fetchWifiNetworkSelectionPolicy();
     }
 
     @Override
@@ -170,6 +173,7 @@ class OsuWifiEntry extends WifiEntry {
         } else {
             mScanResultLevel = WIFI_LEVEL_UNREACHABLE;
         }
+        fetchWifiNetworkSelectionPolicy();
         notifyOnUpdated();
     }
 
@@ -207,7 +211,9 @@ class OsuWifiEntry extends WifiEntry {
 
     @Override
     public synchronized boolean hasAdminRestrictions() {
-        if (mHasAddConfigUserRestriction && !mIsAlreadyProvisioned) {
+        if ((mHasAddConfigUserRestriction && !mIsAlreadyProvisioned)
+                || (!isManaged()
+                        && (mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_ONLY))) {
             return true;
         }
         return false;

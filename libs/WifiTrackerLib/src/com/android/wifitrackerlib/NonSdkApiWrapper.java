@@ -16,20 +16,27 @@
 
 package com.android.wifitrackerlib;
 
+import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
 import static android.net.wifi.flags.Flags.hotspotNetworkConnectingStateForDetailsPage;
 import static android.net.wifi.flags.Flags.hotspotNetworkUnknownStatusResetsConnectingState;
 
 import static com.android.wifi.flags.Flags.mloLinkSpeedApi;
 import static com.android.wifi.flags.Flags.multiUserWifiEnhancement;
+import static com.android.wifi.flags.Flags.managedWifiForMum;
 import static com.android.wifi.flags.Flags.wifiStateChangedListener;
 
+import static android.app.admin.flags.Flags.policyStreamlining;
+import static android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection;
+
 import android.app.admin.DevicePolicyManager;
+import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.wifi.WifiInfo;
+import android.os.Build;
 import android.os.UserManager;
 import android.text.Annotation;
 import android.text.SpannableString;
@@ -170,5 +177,32 @@ public class NonSdkApiWrapper {
      */
     public static boolean isMloLinkSpeedApiEnabled() {
         return mloLinkSpeedApi();
+    }
+
+    /**
+     * Whether the managed Wi-Fi for multiple user management flag is enabled.
+     */
+    public static boolean isManagedWifiForMumEnabled() {
+        return managedWifiForMum();
+    }
+
+    /**
+     * Returns the admin-configured Wi-Fi network selection policy.
+     */
+    public static int getWifiNetworkSelectionPolicy(@Nullable DevicePolicyManager dpm) {
+        if (dpm == null) {
+            return WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
+                && managedWifiForMum()
+                && policyStreamlining()
+                && policyStreamliningWifiNetworkSelection()) {
+            Integer policy = dpm.getResolvedDeviceWidePolicy(
+                    PolicyIdentifier.WIFI_NETWORK_SELECTION);
+            if (policy != null) {
+                return policy;
+            }
+        }
+        return WIFI_NETWORK_SELECTION_NO_RESTRICTION;
     }
 }

@@ -16,6 +16,7 @@
 
 package com.android.wifitrackerlib;
 
+import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY;
 import static android.net.wifi.WifiConfiguration.NetworkSelectionStatus.DISABLED_AUTHENTICATION_FAILURE;
 import static android.net.wifi.WifiConfiguration.NetworkSelectionStatus.DISABLED_AUTHENTICATION_NO_CREDENTIALS;
 import static android.net.wifi.WifiConfiguration.NetworkSelectionStatus.DISABLED_BY_WRONG_PASSWORD;
@@ -48,6 +49,7 @@ import static com.android.wifitrackerlib.Utils.getVerboseSummary;
 import android.annotation.SuppressLint;
 import android.app.ActivityManager;
 import android.app.admin.DevicePolicyManager;
+import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -139,7 +141,6 @@ public class StandardWifiEntry extends WifiEntry {
     private final boolean mIsEnhancedOpenSupported;
 
     private final UserManager mUserManager;
-    private final DevicePolicyManager mDevicePolicyManager;
 
     // Last user disconnect timestamp in milliseconds.
     private long mLastUserDisconnectTimestampMs = Long.MIN_VALUE;
@@ -156,7 +157,6 @@ public class StandardWifiEntry extends WifiEntry {
         mIsWpa3SuiteBSupported = wifiManager.isWpa3SuiteBSupported();
         mIsEnhancedOpenSupported = wifiManager.isEnhancedOpenSupported();
         mUserManager = injector.getUserManager();
-        mDevicePolicyManager = injector.getDevicePolicyManager();
         updateSecurityTypes();
         updateAdminRestrictions();
     }
@@ -1150,6 +1150,15 @@ public class StandardWifiEntry extends WifiEntry {
         return Utils.getNetworkSelectionDescription(getWifiConfiguration());
     }
 
+    @Override
+    public synchronized boolean isManaged() {
+        if (!NonSdkApiWrapper.isManagedWifiForMumEnabled()) {
+            return false;
+        }
+        WifiConfiguration config = getWifiConfiguration();
+        return config != null && config.isManaged();
+    }
+
     // TODO(b/227622961): Remove the suppression once the linter recognizes BuildCompat.isAtLeastT()
     @SuppressLint("NewApi")
     void updateAdminRestrictions() {
@@ -1160,6 +1169,7 @@ public class StandardWifiEntry extends WifiEntry {
             mHasAddConfigUserRestriction = mUserManager.hasUserRestriction(
                     UserManager.DISALLOW_ADD_WIFI_CONFIG);
         }
+        fetchWifiNetworkSelectionPolicy();
         if (mDevicePolicyManager != null) {
             //check minimum security level restriction
             int adminMinimumSecurityLevel =
@@ -1209,8 +1219,9 @@ public class StandardWifiEntry extends WifiEntry {
 
     @Override
     public synchronized boolean hasAdminRestrictions() {
-        if ((mHasAddConfigUserRestriction && !(isSaved() || isSuggestion()))
-                || mIsAdminRestricted) {
+        if ((mHasAddConfigUserRestriction && !(isSaved() || isSuggestion())) || mIsAdminRestricted
+                || (!isManaged()
+                    && (mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_ONLY))) {
             return true;
         }
         return false;

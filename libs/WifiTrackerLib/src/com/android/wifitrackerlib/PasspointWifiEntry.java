@@ -16,6 +16,7 @@
 
 package com.android.wifitrackerlib;
 
+import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY;
 import static android.net.wifi.WifiInfo.DEFAULT_MAC_ADDRESS;
 import static android.net.wifi.WifiInfo.SECURITY_TYPE_PASSPOINT_R1_R2;
 import static android.net.wifi.WifiInfo.SECURITY_TYPE_PASSPOINT_R3;
@@ -112,6 +113,7 @@ public class PasspointWifiEntry extends WifiEntry implements WifiEntry.WifiEntry
         mSubscriptionExpirationTimeInMillis =
                 passpointConfig.getSubscriptionExpirationTimeMillis();
         mMeteredOverride = mPasspointConfig.getMeteredOverride();
+        fetchWifiNetworkSelectionPolicy();
     }
 
     /**
@@ -137,6 +139,7 @@ public class PasspointWifiEntry extends WifiEntry implements WifiEntry.WifiEntry
         mFqdn = wifiConfig.FQDN;
         checkNotNull(mFqdn, "Cannot construct with null WifiConfiguration FQDN!");
         mFriendlyName = mWifiConfig.providerFriendlyName;
+        fetchWifiNetworkSelectionPolicy();
     }
 
     @Override
@@ -296,7 +299,24 @@ public class PasspointWifiEntry extends WifiEntry implements WifiEntry.WifiEntry
     }
 
     @Override
+    public synchronized boolean isManaged() {
+        if (!NonSdkApiWrapper.isManagedWifiForMumEnabled()) {
+            return false;
+        }
+        return mWifiConfig != null && mWifiConfig.isManaged();
+    }
+
+    @Override
+    public synchronized boolean hasAdminRestrictions() {
+        return !isManaged() && (mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+    }
+
+    @Override
     public synchronized boolean canConnect() {
+        if (hasAdminRestrictions()) {
+            return false;
+        }
+
         if (isExpired()) {
             return mOsuWifiEntry != null && mOsuWifiEntry.canConnect();
         }
@@ -510,6 +530,7 @@ public class PasspointWifiEntry extends WifiEntry implements WifiEntry.WifiEntry
                     passpointConfig.getSubscriptionExpirationTimeMillis();
             mMeteredOverride = passpointConfig.getMeteredOverride();
         }
+        fetchWifiNetworkSelectionPolicy();
         notifyOnUpdated();
     }
 
@@ -546,6 +567,7 @@ public class PasspointWifiEntry extends WifiEntry implements WifiEntry.WifiEntry
         } else {
             mScanResultLevel = WIFI_LEVEL_UNREACHABLE;
         }
+        fetchWifiNetworkSelectionPolicy();
         notifyOnUpdated();
     }
 

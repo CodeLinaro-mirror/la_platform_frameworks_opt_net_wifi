@@ -16,6 +16,8 @@
 
 package com.android.wifitrackerlib;
 
+import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.WifiSsidPolicy;
 import android.content.Context;
@@ -134,5 +136,19 @@ public class NonSdkApiWrapper {
     public static boolean isMloLinkSpeedApiEnabled() {
         // Google3 can't access trunk stable flags, so default to false.
         return false;
+    }
+
+    /**
+     * Whether the managed Wi-Fi for multiple user management flag is enabled.
+     */
+    public static boolean isManagedWifiForMumEnabled() {
+        return false;
+    }
+
+    /**
+     * Returns the admin-configured Wi-Fi network selection policy.
+     */
+    public static int getWifiNetworkSelectionPolicy(@Nullable DevicePolicyManager dpm) {
+        return WIFI_NETWORK_SELECTION_NO_RESTRICTION;
     }
 }

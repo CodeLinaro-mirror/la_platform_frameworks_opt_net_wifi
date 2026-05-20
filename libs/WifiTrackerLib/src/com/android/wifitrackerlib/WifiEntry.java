@@ -16,6 +16,7 @@
 
 package com.android.wifitrackerlib;
 
+import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
 import static android.net.wifi.WifiInfo.INVALID_RSSI;
 
 import static androidx.core.util.Preconditions.checkNotNull;
@@ -23,6 +24,7 @@ import static androidx.core.util.Preconditions.checkNotNull;
 import static com.android.wifitrackerlib.Utils.getNetworkPart;
 import static com.android.wifitrackerlib.Utils.getSingleSecurityTypeFromMultipleSecurityTypes;
 
+import android.app.admin.DevicePolicyManager;
 import android.content.Context;
 import android.icu.text.Collator;
 import android.net.ConnectivityDiagnosticsManager;
@@ -250,6 +252,7 @@ public class WifiEntry {
     @NonNull protected final WifiTrackerInjector mInjector;
     @NonNull protected final Context mContext;
     protected final WifiManager mWifiManager;
+    protected final DevicePolicyManager mDevicePolicyManager;
 
     // Callback associated with this WifiEntry. Subclasses should call its methods appropriately.
     private WifiEntryCallback mListener;
@@ -277,6 +280,7 @@ public class WifiEntry {
 
     protected boolean mIsAapmEnabled = false;
 
+    protected int mWifiNetworkSelectionPolicy = WIFI_NETWORK_SELECTION_NO_RESTRICTION;
 
     private Optional<ManageSubscriptionAction> mManageSubscriptionAction = Optional.empty();
 
@@ -291,12 +295,18 @@ public class WifiEntry {
         mCallbackHandler = callbackHandler;
         mForSavedNetworksPage = forSavedNetworksPage;
         mWifiManager = wifiManager;
+        mDevicePolicyManager = mInjector.getDevicePolicyManager();
 
         // TODO(b/477286489): Update to Build.VERSION.SDK_INT > Build.VERSION_CODES.BAKLAVA
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
                 && Flags.aapmFeatureDisableInsecureWifiAutojoin()) {
             mIsAapmEnabled = mInjector.isAapmEnabled();
         }
+    }
+
+    protected synchronized void fetchWifiNetworkSelectionPolicy() {
+        mWifiNetworkSelectionPolicy = NonSdkApiWrapper.getWifiNetworkSelectionPolicy(
+                mDevicePolicyManager);
     }
 
     // Info available for all WifiEntries //
@@ -569,6 +579,13 @@ public class WifiEntry {
      * Indicates whether or not an entry is for a subscription.
      */
     public boolean isSubscription() {
+        return false;
+    }
+
+    /**
+     * Indicates whether or not an entry is managed.
+     */
+    public synchronized boolean isManaged() {
         return false;
     }
 
