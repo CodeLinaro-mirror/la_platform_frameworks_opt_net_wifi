@@ -407,6 +407,11 @@ public class StandardWifiEntry extends WifiEntry {
             return;
         }
 
+        // All networks saved by guest user should be private by default.
+        if (BuildCompat.isAtLeastT() && mUserManager != null && mUserManager.isGuestUser()) {
+            sharedOnCreation = false;
+        }
+
         // Unsaved OWE network -- connect with a new config.
         final WifiConfiguration openConfig = new WifiConfiguration();
         openConfig.SSID = "\"" + mKey.getScanResultKey().getSsid() + "\"";
