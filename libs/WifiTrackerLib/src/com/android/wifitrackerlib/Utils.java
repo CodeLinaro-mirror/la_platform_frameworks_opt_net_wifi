@@ -800,6 +800,18 @@ public class Utils {
     }
 
     /**
+     * Helper method to check if the provided |scanResult| corresponds to a Fast Transition
+     * network or not.
+     */
+    static boolean isScanResultForFastTransitionNetwork(ScanResult scanResult) {
+        if (scanResult == null || scanResult.capabilities == null) {
+            return false;
+        }
+        return scanResult.capabilities.contains("FT/")
+                || scanResult.capabilities.contains("EAP-FT-");
+    }
+
+    /**
      * Helper method to check if the provided |scanResult| corresponds to a EAP network or not.
      * This checks these conditions:
      * - Enable EAP/SHA1, EAP/SHA256 AKM, FT/EAP, or EAP-FILS.
