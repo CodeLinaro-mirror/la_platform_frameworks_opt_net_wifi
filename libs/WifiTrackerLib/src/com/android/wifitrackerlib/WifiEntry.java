@@ -16,6 +16,8 @@
 
 package com.android.wifitrackerlib;
 
+import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY;
+import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE;
 import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
 import static android.net.wifi.WifiInfo.INVALID_RSSI;
 
@@ -230,6 +232,9 @@ public class WifiEntry {
             Comparator.comparing((WifiEntry entry) -> !entry.isPrimaryNetwork())
                     .thenComparing((WifiEntry entry) ->
                             entry.getConnectedState() != CONNECTED_STATE_CONNECTED)
+                    .thenComparingInt((WifiEntry entry) ->
+                            entry.hasWifiSelectionPolicyEnforced()
+                                    ? (entry.isManaged() && entry.canConnect() ? 0 : 1) : 0)
                     .thenComparing((WifiEntry entry) -> !(entry instanceof KnownNetworkEntry))
                     .thenComparing((WifiEntry entry) -> !(entry instanceof HotspotNetworkEntry))
                     .thenComparing((WifiEntry entry) -> (entry instanceof HotspotNetworkEntry)
@@ -307,6 +312,12 @@ public class WifiEntry {
     protected synchronized void fetchWifiNetworkSelectionPolicy() {
         mWifiNetworkSelectionPolicy = NonSdkApiWrapper.getWifiNetworkSelectionPolicy(
                 mDevicePolicyManager);
+    }
+
+    /** Returns whether a Wi-Fi network selection restriction policy is currently enforced. */
+    public synchronized boolean hasWifiSelectionPolicyEnforced() {
+        return mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_ONLY
+                || mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE;
     }
 
     // Info available for all WifiEntries //
