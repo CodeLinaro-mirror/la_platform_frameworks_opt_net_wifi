@@ -37,6 +37,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -123,6 +124,7 @@ public class WifiPickerTrackerTest {
     private static final long SCAN_INTERVAL_MILLIS = 10_000;
 
     private MockitoSession mSession;
+    private int mWifiState = WifiManager.WIFI_STATE_DISABLED;
     @Mock private WifiTrackerInjector mInjector;
     @Mock private Lifecycle mMockLifecycle;
     @Mock private Context mMockContext;
@@ -255,6 +257,11 @@ public class WifiPickerTrackerTest {
                 new String[]{"", "Scanning", "Connecting", "Authenticating", "Obtaining IP address",
                         "Connected", "Suspended", "Disconnecting", "Unsuccessful", "Blocked",
                         "Temporarily avoiding poor connection"});
+        doAnswer(invocation -> {
+            mWifiState = invocation.getArgument(0);
+            return null;
+        }).when(mInjector).cacheWifiState(anyInt());
+        when(mInjector.getCachedWifiState()).thenAnswer(invocation -> mWifiState);
         when(mInjector.getConnectivityManager()).thenReturn(mMockConnectivityManager);
         when(mInjector.getClock()).thenReturn(mMockClock);
         when(mInjector.isWifiStateChangedListenerEnabled()).thenReturn(false);
@@ -1160,6 +1167,49 @@ public class WifiPickerTrackerTest {
         verify(mMockCallback, atLeastOnce())
                 .onWifiEntriesChanged(WifiPickerTracker.WIFI_ENTRIES_CHANGED_REASON_GENERAL);
         assertThat(wifiPickerTracker.getConnectedWifiEntry()).isNull();
+    }
+
+    /**
+     * Tests that the connected WifiEntry is discovered if it was already connected before
+     * WiFi state changed to enabled.
+     */
+    @Test
+    public void testGetConnectedEntry_connectedBeforeWifiEnabled_returnsConnectedEntry() {
+        final WifiPickerTracker wifiPickerTracker = createTestWifiPickerTracker();
+        final WifiConfiguration config = new WifiConfiguration();
+        config.SSID = "\"ssid\"";
+        config.networkId = 1;
+        when(mMockWifiManager.getPrivilegedConfiguredNetworks())
+                .thenReturn(Collections.singletonList(config));
+
+        // Simulate connection being established (e.g. by another process or during enabling)
+        when(mMockWifiManager.getCurrentNetwork()).thenReturn(mMockNetwork);
+        when(mMockWifiInfo.getNetworkId()).thenReturn(1);
+        when(mMockWifiInfo.getRssi()).thenReturn(-50);
+        when(mMockWifiInfo.getSupplicantState()).thenReturn(SupplicantState.COMPLETED);
+        when(mMockWifiInfo.isPrimary()).thenReturn(true);
+        when(mMockWifiManager.getConnectionInfo()).thenReturn(mMockWifiInfo);
+        doReturn(true).when(() -> NonSdkApiWrapper.isPrimary(any()));
+
+        // WiFi is disabled initially
+        when(mMockWifiManager.getWifiState()).thenReturn(WifiManager.WIFI_STATE_DISABLED);
+        wifiPickerTracker.onStart();
+        mTestLooper.dispatchAll();
+
+        verify(mMockContext).registerReceiver(mBroadcastReceiverCaptor.capture(),
+                any(), any(), any());
+
+        // WiFi state changes to ENABLED
+        when(mMockWifiManager.getWifiState()).thenReturn(WifiManager.WIFI_STATE_ENABLED);
+        Intent intent = new Intent(WifiManager.WIFI_STATE_CHANGED_ACTION);
+        intent.putExtra(WifiManager.EXTRA_WIFI_STATE, WifiManager.WIFI_STATE_ENABLED);
+        mBroadcastReceiverCaptor.getValue().onReceive(mMockContext, intent);
+        mTestLooper.dispatchAll();
+
+        assertThat(wifiPickerTracker.getConnectedWifiEntry()).isNotNull();
+        assertThat(wifiPickerTracker.getConnectedWifiEntry().getTitle()).isEqualTo("ssid");
+        assertThat(wifiPickerTracker.getConnectedWifiEntry().getConnectedState())
+                .isEqualTo(CONNECTED_STATE_CONNECTED);
     }
 
     /**
@@ -2731,10 +2781,9 @@ public class WifiPickerTrackerTest {
      * worker thread runnable.
      */
     @Test
-    public void testBroadcastReceiverAndNetworkCallbacks_onStopRunnable_unregistersCallbacks() {
+    public void testBroadcastReceiverAndNetworkCallbacks_onStop_unregistersCallbacks() {
         final WifiPickerTracker wifiPickerTracker = createTestWifiPickerTracker();
         wifiPickerTracker.onStart();
-        mTestLooper.dispatchAll();
         verify(mMockContext).registerReceiver(mBroadcastReceiverCaptor.capture(),
                 any(), any(), any());
         verify(mMockConnectivityManager, atLeast(0)).registerSystemDefaultNetworkCallback(
@@ -2743,31 +2792,6 @@ public class WifiPickerTrackerTest {
                 mDefaultNetworkCallbackCaptor.capture(), any());
 
         wifiPickerTracker.onStop();
-        mTestLooper.dispatchAll();
-        verify(mMockContext).unregisterReceiver(mBroadcastReceiverCaptor.getValue());
-        verify(mMockConnectivityManager).unregisterNetworkCallback(
-                mDefaultNetworkCallbackCaptor.getValue());
-        verify(mMockConnectivityManager).unregisterNetworkCallback(
-                mDefaultNetworkCallbackCaptor.getValue());
-    }
-
-    /**
-     * Verifies that the BroadcastReceiver and network callbacks are unregistered by onDestroyed().
-     */
-    @Test
-    public void testBroadcastReceiverAndNetworkCallbacks_onDestroyed_unregistersCallbacks() {
-        final WifiPickerTracker wifiPickerTracker = createTestWifiPickerTracker();
-        wifiPickerTracker.onStart();
-        mTestLooper.dispatchAll();
-        verify(mMockContext).registerReceiver(mBroadcastReceiverCaptor.capture(),
-                any(), any(), any());
-        verify(mMockConnectivityManager, atLeast(0)).registerSystemDefaultNetworkCallback(
-                mDefaultNetworkCallbackCaptor.capture(), any());
-        verify(mMockConnectivityManager, atLeast(0)).registerDefaultNetworkCallback(
-                mDefaultNetworkCallbackCaptor.capture(), any());
-
-        wifiPickerTracker.onStop();
-        wifiPickerTracker.onDestroy();
         verify(mMockContext).unregisterReceiver(mBroadcastReceiverCaptor.getValue());
         verify(mMockConnectivityManager).unregisterNetworkCallback(
                 mDefaultNetworkCallbackCaptor.getValue());
@@ -2854,7 +2878,7 @@ public class WifiPickerTrackerTest {
                 ArgumentCaptor.forClass(WifiScanner.ScanListener.class);
         verify(mWifiScanner, never()).startScan(any(), mScanListenerCaptor.capture());
         verify(mMockWifiManager, never()).startScan();
-        verify(mInjector).disableVerboseLogging();
+        verify(mInjector).setVerboseLoggingDisabledByClient();
     }
 
     /**
@@ -2911,7 +2935,6 @@ public class WifiPickerTrackerTest {
         final WifiPickerTracker wifiPickerTracker = createTestWifiPickerTracker();
 
         wifiPickerTracker.onStart();
-        mTestLooper.dispatchAll();
 
         verify(mMockSharedConnectivityManager).registerCallback(any(),
                 mSharedConnectivityCallbackCaptor.capture());
@@ -2921,7 +2944,6 @@ public class WifiPickerTrackerTest {
     public void testSharedConnectivityManager_onServiceConnected_gettersCalled() {
         final WifiPickerTracker wifiPickerTracker = createTestWifiPickerTracker();
         wifiPickerTracker.onStart();
-        mTestLooper.dispatchAll();
         verify(mMockSharedConnectivityManager).registerCallback(any(),
                 mSharedConnectivityCallbackCaptor.capture());
 
@@ -3638,5 +3660,23 @@ public class WifiPickerTrackerTest {
                 entry -> entry instanceof HotspotNetworkEntry).toList()).hasSize(1);
         assertThat(wifiPickerTracker.getActiveWifiEntries().stream().filter(
                 entry -> entry instanceof HotspotNetworkEntry).toList()).isEmpty();
+    }
+
+    @Test
+    public void testVerboseLoggingChangeUpdatesInjectorValue() {
+        when(mMockWifiManager.isVerboseLoggingEnabled()).thenReturn(false);
+        final WifiPickerTracker wifiPickerTracker = createTestWifiPickerTracker();
+        wifiPickerTracker.onStart();
+        mTestLooper.dispatchAll();
+        verify(mInjector).cacheWifiManagerVerboseLoggingValue(false);
+
+        ArgumentCaptor<WifiManager.WifiVerboseLoggingStatusChangedListener> verboseListener =
+                ArgumentCaptor.forClass(WifiManager.WifiVerboseLoggingStatusChangedListener.class);
+        verify(mMockWifiManager).addWifiVerboseLoggingStatusChangedListener(
+                any(), verboseListener.capture());
+
+        verboseListener.getValue().onWifiVerboseLoggingStatusChanged(true);
+
+        verify(mInjector).cacheWifiManagerVerboseLoggingValue(true);
     }
 }

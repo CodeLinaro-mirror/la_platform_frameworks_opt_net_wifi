@@ -16,6 +16,7 @@
 
 package com.android.wifitrackerlib;
 
+import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
 import static android.net.wifi.WifiInfo.INVALID_RSSI;
 
 import static androidx.core.util.Preconditions.checkNotNull;
@@ -23,7 +24,9 @@ import static androidx.core.util.Preconditions.checkNotNull;
 import static com.android.wifitrackerlib.Utils.getNetworkPart;
 import static com.android.wifitrackerlib.Utils.getSingleSecurityTypeFromMultipleSecurityTypes;
 
+import android.app.admin.DevicePolicyManager;
 import android.content.Context;
+import android.icu.text.Collator;
 import android.net.ConnectivityDiagnosticsManager;
 import android.net.ConnectivityManager;
 import android.net.LinkAddress;
@@ -36,7 +39,9 @@ import android.net.wifi.ScanResult;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Handler;
+import android.security.Flags;
 import android.text.TextUtils;
 import android.util.Log;
 
@@ -45,6 +50,7 @@ import androidx.annotation.IntDef;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 import androidx.core.os.BuildCompat;
 
@@ -75,6 +81,12 @@ public class WifiEntry {
     public static final String TAG = "WifiEntry";
 
     private static final int MAX_UNDERLYING_NETWORK_DEPTH = 5;
+
+    private static final Collator COLLATOR = Collator.getInstance().freeze();
+
+
+    @VisibleForTesting
+    static final long LAST_CONNECTED_SIGNAL_LEVEL_TIMEOUT_MS = 25_000;
 
     /**
      * Security type based on WifiConfiguration.KeyMgmt
@@ -227,25 +239,28 @@ public class WifiEntry {
                     .thenComparing((WifiEntry entry) -> !entry.isSaved())
                     .thenComparing((WifiEntry entry) -> !entry.isSuggestion())
                     .thenComparing((WifiEntry entry) -> -entry.getLevel())
-                    .thenComparing((WifiEntry entry) -> entry.getTitle());
+                    .thenComparing(WifiEntry::getTitle, COLLATOR);
 
     /**
      * Default comparator for sorting WifiEntries by title.
      */
     public static Comparator<WifiEntry> TITLE_COMPARATOR =
-            Comparator.comparing((WifiEntry entry) -> entry.getTitle());
+            Comparator.comparing(WifiEntry::getTitle, COLLATOR);
 
     protected final boolean mForSavedNetworksPage;
 
     @NonNull protected final WifiTrackerInjector mInjector;
     @NonNull protected final Context mContext;
     protected final WifiManager mWifiManager;
+    protected final DevicePolicyManager mDevicePolicyManager;
 
     // Callback associated with this WifiEntry. Subclasses should call its methods appropriately.
     private WifiEntryCallback mListener;
     protected final Handler mCallbackHandler;
     protected int mWifiInfoLevel = WIFI_LEVEL_UNREACHABLE;
     protected int mScanResultLevel = WIFI_LEVEL_UNREACHABLE;
+    private int mLastConnectedSignalLevel = WIFI_LEVEL_UNREACHABLE;
+    private long mDisconnectTimestampMillis = -1;
     protected WifiInfo mWifiInfo;
     protected NetworkInfo mNetworkInfo;
     protected Network mNetwork;
@@ -263,6 +278,9 @@ public class WifiEntry {
     protected boolean mCalledConnect = false;
     protected boolean mCalledDisconnect = false;
 
+    protected boolean mIsAapmEnabled = false;
+
+    protected int mWifiNetworkSelectionPolicy = WIFI_NETWORK_SELECTION_NO_RESTRICTION;
 
     private Optional<ManageSubscriptionAction> mManageSubscriptionAction = Optional.empty();
 
@@ -277,6 +295,18 @@ public class WifiEntry {
         mCallbackHandler = callbackHandler;
         mForSavedNetworksPage = forSavedNetworksPage;
         mWifiManager = wifiManager;
+        mDevicePolicyManager = mInjector.getDevicePolicyManager();
+
+        // TODO(b/477286489): Update to Build.VERSION.SDK_INT > Build.VERSION_CODES.BAKLAVA
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
+                && Flags.aapmFeatureDisableInsecureWifiAutojoin()) {
+            mIsAapmEnabled = mInjector.isAapmEnabled();
+        }
+    }
+
+    protected synchronized void fetchWifiNetworkSelectionPolicy() {
+        mWifiNetworkSelectionPolicy = NonSdkApiWrapper.getWifiNetworkSelectionPolicy(
+                mDevicePolicyManager);
     }
 
     // Info available for all WifiEntries //
@@ -346,10 +376,16 @@ public class WifiEntry {
      * A value of WIFI_LEVEL_UNREACHABLE indicates an out of range network.
      */
     public int getLevel() {
-        if (mWifiInfoLevel != WIFI_LEVEL_UNREACHABLE) {
-            return mWifiInfoLevel;
+        if (mWifiInfoLevel != WIFI_LEVEL_UNREACHABLE) return mWifiInfoLevel;
+        if (mScanResultLevel != WIFI_LEVEL_UNREACHABLE) return mScanResultLevel;
+
+        // Fall back to the last connected signal level in case we don't have any scan results.
+        if (mInjector.getClock().millis()
+                <= mDisconnectTimestampMillis + LAST_CONNECTED_SIGNAL_LEVEL_TIMEOUT_MS) {
+            return mLastConnectedSignalLevel;
         }
-        return mScanResultLevel;
+
+        return WIFI_LEVEL_UNREACHABLE;
     };
 
     /**
@@ -543,6 +579,13 @@ public class WifiEntry {
      * Indicates whether or not an entry is for a subscription.
      */
     public boolean isSubscription() {
+        return false;
+    }
+
+    /**
+     * Indicates whether or not an entry is managed.
+     */
+    public synchronized boolean isManaged() {
         return false;
     }
 
@@ -796,6 +839,22 @@ public class WifiEntry {
      */
     public String getRxSpeedString() {
         return Utils.getSpeedString(mContext, mWifiInfo, /* isTx */ false);
+    }
+
+    /**
+     * Returns the string displayed for maximum supported Tx link speed, or empty string if there is
+     * no speed to display.
+     */
+    public String getMaxSupportedTxLinkSpeedString() {
+        return Utils.getMaxSupportedLinkSpeedString(mContext, mWifiInfo, /* isTx */ true);
+    }
+
+    /**
+     * Returns the string displayed for maximum supported Rx link speed or empty string if there is
+     * no speed to display.
+     */
+    public String getMaxSupportedRxLinkSpeedString() {
+        return Utils.getMaxSupportedLinkSpeedString(mContext, mWifiInfo, /* isTx */ false);
     }
 
     /** Returns whether subscription of the entry is expired */
@@ -1147,6 +1206,8 @@ public class WifiEntry {
      */
     synchronized void onNetworkLost(@NonNull Network network) {
         if (network.equals(mNetwork)) {
+            mLastConnectedSignalLevel = mWifiInfoLevel;
+            mDisconnectTimestampMillis = mInjector.getClock().millis();
             clearConnectionInfo(true);
         } else if (network.equals(mLastNetwork)) {
             mLastNetwork = null;
@@ -1412,5 +1473,16 @@ public class WifiEntry {
      */
     public boolean isVerboseSummaryEnabled() {
         return mInjector.isVerboseSummaryEnabled();
+    }
+
+    /**
+     * Updates the Advanced Protection Mode state.
+     * Triggers a listener update if the state changes to refresh the UI.
+     */
+    public synchronized void updateAapmState(boolean isEnabled) {
+        if (mIsAapmEnabled != isEnabled) {
+            mIsAapmEnabled = isEnabled;
+            notifyOnUpdated();
+        }
     }
 }

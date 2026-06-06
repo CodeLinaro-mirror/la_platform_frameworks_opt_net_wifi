@@ -16,6 +16,7 @@
 
 package com.android.wifitrackerlib;
 
+import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY;
 import static android.net.wifi.WifiConfiguration.NetworkSelectionStatus.DISABLED_AUTHENTICATION_FAILURE;
 import static android.net.wifi.WifiConfiguration.NetworkSelectionStatus.DISABLED_AUTHENTICATION_NO_CREDENTIALS;
 import static android.net.wifi.WifiConfiguration.NetworkSelectionStatus.DISABLED_BY_WRONG_PASSWORD;
@@ -48,6 +49,7 @@ import static com.android.wifitrackerlib.Utils.getVerboseSummary;
 import android.annotation.SuppressLint;
 import android.app.ActivityManager;
 import android.app.admin.DevicePolicyManager;
+import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -64,6 +66,7 @@ import android.os.Handler;
 import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.UserManager;
+import android.security.Flags;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
@@ -114,9 +117,8 @@ public class StandardWifiEntry extends WifiEntry {
 
     // Map of security type to matching scan results
     @NonNull private final Map<Integer, List<ScanResult>> mMatchingScanResults = new ArrayMap<>();
-    // Map of security type to matching WifiConfiguration
-    // TODO: Change this to single WifiConfiguration once we can get multiple security type configs.
-    @NonNull private final Map<Integer, WifiConfiguration> mMatchingWifiConfigs = new ArrayMap<>();
+    // List of matching WifiConfigurations
+    @NonNull private final List<WifiConfiguration> mMatchingWifiConfigs = new ArrayList<>();
 
     // List of the target scan results to be displayed. This should match the highest available
     // security from all of the matched WifiConfigurations.
@@ -139,7 +141,6 @@ public class StandardWifiEntry extends WifiEntry {
     private final boolean mIsEnhancedOpenSupported;
 
     private final UserManager mUserManager;
-    private final DevicePolicyManager mDevicePolicyManager;
 
     // Last user disconnect timestamp in milliseconds.
     private long mLastUserDisconnectTimestampMs = Long.MIN_VALUE;
@@ -156,7 +157,6 @@ public class StandardWifiEntry extends WifiEntry {
         mIsWpa3SuiteBSupported = wifiManager.isWpa3SuiteBSupported();
         mIsEnhancedOpenSupported = wifiManager.isEnhancedOpenSupported();
         mUserManager = injector.getUserManager();
-        mDevicePolicyManager = injector.getDevicePolicyManager();
         updateSecurityTypes();
         updateAdminRestrictions();
     }
@@ -209,8 +209,13 @@ public class StandardWifiEntry extends WifiEntry {
                         == Utils.DISABLED_TRANSITION_DISABLE_INDICATION) {
                     for (int upgradeType : List.of(SECURITY_TYPE_SAE, SECURITY_TYPE_OWE)) {
                         if (!mMatchingScanResults.containsKey(upgradeType)) continue;
-                        if (!mMatchingWifiConfigs.containsKey(upgradeType)) continue;
-                        configToDescribe = mMatchingWifiConfigs.get(upgradeType);
+                        for (WifiConfiguration config : mMatchingWifiConfigs) {
+                            if (getSecurityTypesFromWifiConfiguration(config)
+                                    .contains(upgradeType)) {
+                                configToDescribe = config;
+                                break;
+                            }
+                        }
                     }
                 }
                 connectedStateDescription = getDisconnectedDescription(mInjector, mContext,
@@ -402,6 +407,11 @@ public class StandardWifiEntry extends WifiEntry {
             return;
         }
 
+        // All networks saved by guest user should be private by default.
+        if (BuildCompat.isAtLeastT() && mUserManager != null && mUserManager.isGuestUser()) {
+            sharedOnCreation = false;
+        }
+
         // Unsaved OWE network -- connect with a new config.
         final WifiConfiguration openConfig = new WifiConfiguration();
         openConfig.SSID = "\"" + mKey.getScanResultKey().getSsid() + "\"";
@@ -500,7 +510,7 @@ public class StandardWifiEntry extends WifiEntry {
 
         if (BuildCompat.isAtLeastT() && mUserManager.hasUserRestrictionForUser(
                 UserManager.DISALLOW_SHARING_ADMIN_CONFIGURED_WIFI,
-                UserHandle.getUserHandleForUid(wifiConfig.creatorUid))
+                Utils.getOwnerUserForWifiConfig(wifiConfig))
                 && Utils.isDeviceOrProfileOwner(wifiConfig.creatorUid,
                 wifiConfig.creatorName, mContext)) {
             return false;
@@ -540,7 +550,7 @@ public class StandardWifiEntry extends WifiEntry {
 
         if (BuildCompat.isAtLeastT() && mUserManager.hasUserRestrictionForUser(
                 UserManager.DISALLOW_SHARING_ADMIN_CONFIGURED_WIFI,
-                UserHandle.getUserHandleForUid(wifiConfig.creatorUid))
+                Utils.getOwnerUserForWifiConfig(wifiConfig))
                 && Utils.isDeviceOrProfileOwner(wifiConfig.creatorUid,
                 wifiConfig.creatorName, mContext)) {
             return false;
@@ -620,8 +630,13 @@ public class StandardWifiEntry extends WifiEntry {
     }
 
     @Override
+    @SuppressLint("NewApi")
     public synchronized boolean isAutoJoinEnabled() {
-        if (mTargetWifiConfig == null) {
+        if (mTargetWifiConfig == null) return false;
+
+        if (Flags.aapmFeatureDisableInsecureWifiAutojoin()
+                && mIsAapmEnabled
+                && !mTargetWifiConfig.isAutoJoinInAdvancedProtectionModeEnabled()) {
             return false;
         }
 
@@ -861,7 +876,7 @@ public class StandardWifiEntry extends WifiEntry {
                                     + ", Config: " + config);
                 }
                 if (isSecurityTypeSupported(securityType)) {
-                    mMatchingWifiConfigs.put(securityType, config);
+                    mMatchingWifiConfigs.add(config);
                 }
             }
         }
@@ -892,6 +907,51 @@ public class StandardWifiEntry extends WifiEntry {
         }
     }
 
+    // Suppress NewApi lint to use WifiConfiguration.shared, which was promoted from @SystemApi to
+    // public.
+    @SuppressLint("NewApi")
+    private void updateTargetWifiConfig() {
+        if (mMatchingWifiConfigs.isEmpty()) {
+            mTargetWifiConfig = null;
+            return;
+        }
+
+        // Gather candidate configs matching the current security type
+        int targetSecurity = getSingleSecurityTypeFromMultipleSecurityTypes(mTargetSecurityTypes);
+        List<WifiConfiguration> candidateConfigs = new ArrayList<>();
+        for (WifiConfiguration config : mMatchingWifiConfigs) {
+            if (getSecurityTypesFromWifiConfiguration(config).contains(targetSecurity)) {
+                candidateConfigs.add(config);
+            }
+        }
+        if (candidateConfigs.isEmpty()) {
+            mTargetWifiConfig = null;
+            return;
+        }
+
+        // Always use the config matching the connected network ID.
+        int connectedNetId = (mWifiInfo != null)
+                ? mWifiInfo.getNetworkId() : WifiConfiguration.INVALID_NETWORK_ID;
+        if (connectedNetId != WifiConfiguration.INVALID_NETWORK_ID) {
+            for (WifiConfiguration config : candidateConfigs) {
+                if (config.networkId == connectedNetId) {
+                    mTargetWifiConfig = config;
+                    return;
+                }
+            }
+        }
+
+        // Prefer the private config in case there is a matching shared config.
+        for (WifiConfiguration config : candidateConfigs) {
+            if (!config.shared) {
+                mTargetWifiConfig = config;
+                return;
+            }
+        }
+
+        mTargetWifiConfig = candidateConfigs.get(0);
+    }
+
     @Override
     protected synchronized void updateSecurityTypes() {
         mTargetSecurityTypes.clear();
@@ -902,11 +962,17 @@ public class StandardWifiEntry extends WifiEntry {
             }
         }
 
-        Set<Integer> configSecurityTypes = mMatchingWifiConfigs.keySet();
-        if (mTargetSecurityTypes.isEmpty() && mKey.isTargetingNewNetworks()) {
-            // If we are targeting new networks for configuration, then we should select the
-            // security type of all visible scan results if we don't have any configs that
-            // can connect to them. This will let us configure this entry as a new network.
+        Set<Integer> configSecurityTypes = new ArraySet<>();
+        for (WifiConfiguration config : mMatchingWifiConfigs) {
+            configSecurityTypes.addAll(getSecurityTypesFromWifiConfiguration(config));
+        }
+
+        // Handle the edge case where the config does not match any of the scans (e.g. config is
+        // SAE-only but the scans are PSK-only. In this case, we want to target the security type of
+        // the scans, so that the entry appears unsaved and the user can configure the unsaved
+        // security type.
+        // Note: This should not apply to shared networks from other users,
+        if (mTargetSecurityTypes.isEmpty() && mKey.shouldUseScanFallback()) {
             boolean configMatchesScans = false;
             Set<Integer> scanSecurityTypes = mMatchingScanResults.keySet();
             for (int configSecurity : configSecurityTypes) {
@@ -931,10 +997,8 @@ public class StandardWifiEntry extends WifiEntry {
             mTargetSecurityTypes.addAll(mKey.getScanResultKey().getSecurityTypes());
         }
 
-        // The target wifi config should match the security type we return in getSecurity(), since
-        // clients (QR code/DPP, modify network page) may expect them to match.
-        mTargetWifiConfig = mMatchingWifiConfigs.get(
-                getSingleSecurityTypeFromMultipleSecurityTypes(mTargetSecurityTypes));
+        updateTargetWifiConfig();
+
         // Collect target scan results in a set to remove duplicates when one scan matches multiple
         // security types.
         Set<ScanResult> targetScanResultSet = new ArraySet<>();
@@ -968,7 +1032,7 @@ public class StandardWifiEntry extends WifiEntry {
         if (wifiInfo.isPasspointAp() || wifiInfo.isOsuAp()) {
             return false;
         }
-        for (WifiConfiguration config : mMatchingWifiConfigs.values()) {
+        for (WifiConfiguration config : mMatchingWifiConfigs) {
             if (config.networkId == wifiInfo.getNetworkId()) {
                 return true;
             }
@@ -980,15 +1044,15 @@ public class StandardWifiEntry extends WifiEntry {
     static StandardWifiEntryKey ssidAndSecurityTypeToStandardWifiEntryKey(
             @NonNull String ssid, int security) {
         return ssidAndSecurityTypeToStandardWifiEntryKey(
-                ssid, security, false /* isTargetingNewNetworks */);
+                ssid, security, false /* shouldUseScanFallback */);
     }
 
     @NonNull
     static StandardWifiEntryKey ssidAndSecurityTypeToStandardWifiEntryKey(
-            @NonNull String ssid, int security, boolean isTargetingNewNetworks) {
+            @NonNull String ssid, int security, boolean shouldUseScanFallback) {
         return new StandardWifiEntryKey(
                 new ScanResultKey(ssid, Collections.singletonList(security)),
-                isTargetingNewNetworks);
+                shouldUseScanFallback);
     }
 
     @Override
@@ -1091,6 +1155,15 @@ public class StandardWifiEntry extends WifiEntry {
         return Utils.getNetworkSelectionDescription(getWifiConfiguration());
     }
 
+    @Override
+    public synchronized boolean isManaged() {
+        if (!NonSdkApiWrapper.isManagedWifiForMumEnabled()) {
+            return false;
+        }
+        WifiConfiguration config = getWifiConfiguration();
+        return config != null && config.isManaged();
+    }
+
     // TODO(b/227622961): Remove the suppression once the linter recognizes BuildCompat.isAtLeastT()
     @SuppressLint("NewApi")
     void updateAdminRestrictions() {
@@ -1101,6 +1174,7 @@ public class StandardWifiEntry extends WifiEntry {
             mHasAddConfigUserRestriction = mUserManager.hasUserRestriction(
                     UserManager.DISALLOW_ADD_WIFI_CONFIG);
         }
+        fetchWifiNetworkSelectionPolicy();
         if (mDevicePolicyManager != null) {
             //check minimum security level restriction
             int adminMinimumSecurityLevel =
@@ -1150,8 +1224,9 @@ public class StandardWifiEntry extends WifiEntry {
 
     @Override
     public synchronized boolean hasAdminRestrictions() {
-        if ((mHasAddConfigUserRestriction && !(isSaved() || isSuggestion()))
-                || mIsAdminRestricted) {
+        if ((mHasAddConfigUserRestriction && !(isSaved() || isSuggestion())) || mIsAdminRestricted
+                || (!isManaged()
+                    && (mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_ONLY))) {
             return true;
         }
         return false;
@@ -1170,44 +1245,42 @@ public class StandardWifiEntry extends WifiEntry {
         private static final String KEY_SCAN_RESULT_KEY = "SCAN_RESULT_KEY";
         private static final String KEY_SUGGESTION_PROFILE_KEY = "SUGGESTION_PROFILE_KEY";
         private static final String KEY_IS_NETWORK_REQUEST = "IS_NETWORK_REQUEST";
-        private static final String KEY_IS_TARGETING_NEW_NETWORKS = "IS_TARGETING_NEW_NETWORKS";
+        private static final String KEY_SHOULD_USE_SCAN_FALLBACK = "KEY_SHOULD_USE_SCAN_FALLBACK";
         private static final String KEY_CONFIG_OWNER = "CONFIG_OWNER";
 
         @NonNull private ScanResultKey mScanResultKey;
         @Nullable private String mSuggestionProfileKey;
         private boolean mIsNetworkRequest;
-        private boolean mIsTargetingNewNetworks = false;
+        private boolean mShouldUseScanFallback = false;
         @NonNull private UserHandle mConfigOwner;
 
         /**
          * Base StandardWifiEntryKey constructor.
          *
-         * @param scanResultKey          key to match ScanResults against.
-         * @param isTargetingNewNetworks Whether this entry should represent an unsaved entry
-         *                               waiting to be configured by the user. This is necessary to
-         *                               ignore existing WifiConfigurations that match the security
-         *                               type family, but have no scan results.
-         * @param configOwner            Owner of the target WifiConfiguration. This should be the
-         *                               current user if the entry is not saved yet.
+         * @param scanResultKey         key to match ScanResults against.
+         * @param shouldUseScanFallback Whether the scans/security type should fall back to any
+         *                              scans of the same security family in case the saved config
+         *                              cannot be applied (i.e. SAE config but only PSK scans).
+         * @param configOwner           Owner of the target WifiConfiguration. This should be the
+         *                              current user if the entry is not saved yet.
          */
-        StandardWifiEntryKey(@NonNull ScanResultKey scanResultKey, boolean isTargetingNewNetworks,
+        StandardWifiEntryKey(@NonNull ScanResultKey scanResultKey, boolean shouldUseScanFallback,
                 @NonNull UserHandle configOwner) {
             mScanResultKey = scanResultKey;
-            mIsTargetingNewNetworks = isTargetingNewNetworks;
+            mShouldUseScanFallback = shouldUseScanFallback;
             mConfigOwner = configOwner;
         }
 
         /**
          * Base StandardWifiEntryKey constructor targeting the current user.
          *
-         * @param scanResultKey          key to match ScanResults against.
-         * @param isTargetingNewNetworks Whether this entry should represent an unsaved entry
-         *                               waiting to be configured by the user. This is necessary to
-         *                               ignore existing WifiConfigurations that match the security
-         *                               type family, but have no scan results.
+         * @param scanResultKey         key to match ScanResults against.
+         * @param shouldUseScanFallback Whether the scans/security type should fall back to any
+         *                              scans of the same security family in case the saved config
+         *                              cannot be applied (i.e. SAE config but only PSK scans).
          */
-        StandardWifiEntryKey(@NonNull ScanResultKey scanResultKey, boolean isTargetingNewNetworks) {
-            this(scanResultKey, isTargetingNewNetworks, UserHandle.of(
+        StandardWifiEntryKey(@NonNull ScanResultKey scanResultKey, boolean shouldUseScanFallback) {
+            this(scanResultKey, shouldUseScanFallback, UserHandle.of(
                     ActivityManager.getCurrentUser()));
         }
 
@@ -1215,14 +1288,15 @@ public class StandardWifiEntry extends WifiEntry {
          * Creates a StandardWifiEntryKey matching a WifiConfiguration
          */
         StandardWifiEntryKey(@NonNull WifiConfiguration config) {
-            this(config, false /* isTargetingNewNetworks */);
+            this(config, false /* shouldUseScanFallback */);
         }
 
         /**
          * Creates a StandardWifiEntryKey matching a WifiConfiguration and sets whether the entry
-         * should target new networks or not.
+         * should fall back to the scan security if the config security is out of range.
          */
-        StandardWifiEntryKey(@NonNull WifiConfiguration config, boolean isTargetingNewNetworks) {
+        StandardWifiEntryKey(@NonNull WifiConfiguration config,
+                boolean shouldUseScanFallback) {
             mScanResultKey = new ScanResultKey(config);
             if (config.fromWifiNetworkSuggestion) {
                 mSuggestionProfileKey = new StringJoiner(",")
@@ -1233,8 +1307,8 @@ public class StandardWifiEntry extends WifiEntry {
             } else if (config.fromWifiNetworkSpecifier) {
                 mIsNetworkRequest = true;
             }
-            mIsTargetingNewNetworks = isTargetingNewNetworks;
-            mConfigOwner = UserHandle.getUserHandleForUid(config.creatorUid);
+            mShouldUseScanFallback = shouldUseScanFallback;
+            mConfigOwner = Utils.getOwnerUserForWifiConfig(config);
         }
 
         /**
@@ -1257,9 +1331,9 @@ public class StandardWifiEntry extends WifiEntry {
                 if (keyJson.has(KEY_IS_NETWORK_REQUEST)) {
                     mIsNetworkRequest = keyJson.getBoolean(KEY_IS_NETWORK_REQUEST);
                 }
-                if (keyJson.has(KEY_IS_TARGETING_NEW_NETWORKS)) {
-                    mIsTargetingNewNetworks = keyJson.getBoolean(
-                            KEY_IS_TARGETING_NEW_NETWORKS);
+                if (keyJson.has(KEY_SHOULD_USE_SCAN_FALLBACK)) {
+                    mShouldUseScanFallback = keyJson.getBoolean(
+                            KEY_SHOULD_USE_SCAN_FALLBACK);
                 }
                 if (keyJson.has(KEY_CONFIG_OWNER)) {
                     mConfigOwner = UserHandle.of(keyJson.getInt(KEY_CONFIG_OWNER));
@@ -1287,8 +1361,9 @@ public class StandardWifiEntry extends WifiEntry {
                 if (mIsNetworkRequest) {
                     keyJson.put(KEY_IS_NETWORK_REQUEST, mIsNetworkRequest);
                 }
-                if (mIsTargetingNewNetworks) {
-                    keyJson.put(KEY_IS_TARGETING_NEW_NETWORKS, mIsTargetingNewNetworks);
+                if (mShouldUseScanFallback) {
+                    keyJson.put(KEY_SHOULD_USE_SCAN_FALLBACK,
+                            mShouldUseScanFallback);
                 }
                 keyJson.put(KEY_CONFIG_OWNER, mConfigOwner.getIdentifier());
             } catch (JSONException e) {
@@ -1312,8 +1387,8 @@ public class StandardWifiEntry extends WifiEntry {
             return mIsNetworkRequest;
         }
 
-        boolean isTargetingNewNetworks() {
-            return mIsTargetingNewNetworks;
+        boolean shouldUseScanFallback() {
+            return mShouldUseScanFallback;
         }
 
         @NonNull UserHandle getConfigOwner() {
@@ -1328,6 +1403,7 @@ public class StandardWifiEntry extends WifiEntry {
             return Objects.equals(mScanResultKey, that.mScanResultKey)
                     && TextUtils.equals(mSuggestionProfileKey, that.mSuggestionProfileKey)
                     && mIsNetworkRequest == that.mIsNetworkRequest
+                    && mShouldUseScanFallback == that.mShouldUseScanFallback
                     && Objects.equals(mConfigOwner, that.mConfigOwner);
         }
 
