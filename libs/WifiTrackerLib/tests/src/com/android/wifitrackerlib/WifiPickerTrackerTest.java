@@ -3679,4 +3679,28 @@ public class WifiPickerTrackerTest {
 
         verify(mInjector).cacheWifiManagerVerboseLoggingValue(true);
     }
+
+    @Test
+    public void testWifiPickerComparator_ranksManagedPriorToUnmanagedIfPolicyEnforced() {
+        WifiEntry managedEntry = mock(WifiEntry.class);
+        when(managedEntry.isPrimaryNetwork()).thenReturn(false);
+        when(managedEntry.getConnectedState()).thenReturn(CONNECTED_STATE_DISCONNECTED);
+        when(managedEntry.canConnect()).thenReturn(true);
+        when(managedEntry.hasWifiSelectionPolicyEnforced()).thenReturn(true);
+        when(managedEntry.isManaged()).thenReturn(true);
+        when(managedEntry.getTitle()).thenReturn("A_Managed");
+
+        WifiEntry unmanagedEntry = mock(WifiEntry.class);
+        when(unmanagedEntry.isPrimaryNetwork()).thenReturn(false);
+        when(unmanagedEntry.getConnectedState()).thenReturn(CONNECTED_STATE_DISCONNECTED);
+        when(unmanagedEntry.canConnect()).thenReturn(true);
+        when(unmanagedEntry.hasWifiSelectionPolicyEnforced()).thenReturn(true);
+        when(unmanagedEntry.isManaged()).thenReturn(false);
+        when(unmanagedEntry.getTitle()).thenReturn("B_Unmanaged");
+
+        List<WifiEntry> list = new ArrayList<>(Arrays.asList(unmanagedEntry, managedEntry));
+        list.sort(WifiEntry.WIFI_PICKER_COMPARATOR);
+
+        assertThat(list).containsExactly(managedEntry, unmanagedEntry).inOrder();
+    }
 }
