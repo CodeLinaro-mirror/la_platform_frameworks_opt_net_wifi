@@ -17,16 +17,14 @@
 package com.android.wifitrackerlib;
 
 import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+import static android.app.admin.flags.Flags.policyStreamlining;
+import static android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection;
 import static android.net.wifi.flags.Flags.hotspotNetworkConnectingStateForDetailsPage;
 import static android.net.wifi.flags.Flags.hotspotNetworkUnknownStatusResetsConnectingState;
 
+import static com.android.wifi.flags.Flags.managedWifiForMum;
 import static com.android.wifi.flags.Flags.mloLinkSpeedApi;
 import static com.android.wifi.flags.Flags.multiUserWifiEnhancement;
-import static com.android.wifi.flags.Flags.managedWifiForMum;
-import static com.android.wifi.flags.Flags.wifiStateChangedListener;
-
-import static android.app.admin.flags.Flags.policyStreamlining;
-import static android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection;
 
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.PolicyIdentifier;
@@ -157,13 +155,6 @@ public class NonSdkApiWrapper {
      */
     public static boolean isHotspotNetworkConnectingStateForDetailsPageEnabled() {
         return hotspotNetworkConnectingStateForDetailsPage();
-    }
-
-    /**
-     * Whether the WifiStateChangedListener flag is enabled.
-     */
-    public static boolean isWifiStateChangedListenerEnabled() {
-        return wifiStateChangedListener();
     }
 
     public static boolean isMultiUserWifiEnhancementEnabled() {

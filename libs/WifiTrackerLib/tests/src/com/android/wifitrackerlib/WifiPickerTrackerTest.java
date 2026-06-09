@@ -264,7 +264,6 @@ public class WifiPickerTrackerTest {
         when(mInjector.getCachedWifiState()).thenAnswer(invocation -> mWifiState);
         when(mInjector.getConnectivityManager()).thenReturn(mMockConnectivityManager);
         when(mInjector.getClock()).thenReturn(mMockClock);
-        when(mInjector.isWifiStateChangedListenerEnabled()).thenReturn(false);
         when(mInjector.isAtLeastB()).thenReturn(false);
     }
 
@@ -327,7 +326,6 @@ public class WifiPickerTrackerTest {
      */
     @Test
     public void testWifiStateChangedListener_updatesWifiStateAndNotifiesListener() {
-        when(mInjector.isWifiStateChangedListenerEnabled()).thenReturn(true);
         when(mInjector.isAtLeastB()).thenReturn(true);
         final WifiPickerTracker wifiPickerTracker = createTestWifiPickerTracker();
         wifiPickerTracker.onStart();

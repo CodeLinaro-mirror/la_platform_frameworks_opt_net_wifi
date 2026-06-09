@@ -120,14 +120,6 @@ public class NonSdkApiWrapper {
         return false;
     }
 
-    /**
-     * Whether the WifiStateChangedListener flag is enabled.
-     */
-    public static boolean isWifiStateChangedListenerEnabled() {
-        // Google3 can't access trunk stable flags, so default to false.
-        return false;
-    }
-
     public static boolean isMultiUserWifiEnhancementEnabled() {
         // Google3 can't access trunk stable flags, so default to false.
         return false;
