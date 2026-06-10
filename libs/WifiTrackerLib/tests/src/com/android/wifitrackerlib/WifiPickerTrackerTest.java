@@ -32,6 +32,7 @@ import static com.android.wifitrackerlib.WifiEntry.CONNECTED_STATE_DISCONNECTED;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -44,6 +45,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
+import android.app.admin.PolicyIdentifier;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -87,6 +89,7 @@ import android.util.ArrayMap;
 import android.util.Pair;
 
 import androidx.annotation.NonNull;
+import androidx.core.os.BuildCompat;
 import androidx.lifecycle.Lifecycle;
 
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
@@ -3802,5 +3805,92 @@ public class WifiPickerTrackerTest {
         // The connected OWE entry with unknown SSID should be filtered out
         assertThat(wifiPickerTracker.getConnectedWifiEntry()).isNull();
         assertThat(wifiPickerTracker.getWifiEntries()).isEmpty();
+    }
+
+    @Test
+    public void testUpdateWifiEntries_policyManagedWhenAvailable_blocksUnmanaged() {
+        assumeTrue(BuildCompat.isAtLeastT());
+        doReturn(true).when(() -> NonSdkApiWrapper.isManagedWifiForMumEnabled());
+        doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+                .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
+
+        final WifiPickerTracker tracker = createTestWifiPickerTracker();
+        final WifiConfiguration managedConfig = new WifiConfiguration();
+        managedConfig.SSID = "\"managed_ssid\"";
+        managedConfig.networkId = 1;
+        setWifiConfigurationManaged(managedConfig, true);
+
+        final WifiConfiguration unmanagedConfig = new WifiConfiguration();
+        unmanagedConfig.SSID = "\"unmanaged_ssid\"";
+        unmanagedConfig.networkId = 2;
+        setWifiConfigurationManaged(unmanagedConfig, false);
+
+        when(mMockWifiManager.getPrivilegedConfiguredNetworks())
+                .thenReturn(Arrays.asList(managedConfig, unmanagedConfig));
+        tracker.onStart();
+        mTestLooper.dispatchAll();
+        verify(mMockContext).registerReceiver(
+                mBroadcastReceiverCaptor.capture(), any(), any(), any());
+
+        when(mMockWifiManager.getScanResults()).thenReturn(Arrays.asList(
+                buildScanResult("managed_ssid", "bssid1", START_MILLIS, GOOD_RSSI),
+                buildScanResult("unmanaged_ssid", "bssid2", START_MILLIS, GOOD_RSSI)));
+        mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
+                new Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION));
+
+        List<WifiEntry> entries = tracker.getWifiEntries();
+        assertThat(entries.size()).isEqualTo(2);
+        for (WifiEntry entry : entries) {
+            if (entry.getTitle().equals("managed_ssid")) {
+                assertThat(entry.hasAdminRestrictions()).isFalse();
+            } else if (entry.getTitle().equals("unmanaged_ssid")) {
+                assertThat(entry.hasAdminRestrictions()).isTrue();
+                assertThat(entry.canOnlyAutoConnect()).isFalse();
+            }
+        }
+    }
+
+    @Test
+    public void testUpdateWifiEntries_policyManagedWhenAvailable_managedNotAvailable() {
+        assumeTrue(BuildCompat.isAtLeastT());
+        doReturn(true).when(() -> NonSdkApiWrapper.isManagedWifiForMumEnabled());
+        doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+                .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
+
+        final WifiPickerTracker tracker = createTestWifiPickerTracker();
+        final WifiConfiguration unmanagedConfig = new WifiConfiguration();
+        unmanagedConfig.SSID = "\"unmanaged_ssid\"";
+        unmanagedConfig.networkId = 2;
+        setWifiConfigurationManaged(unmanagedConfig, false);
+
+        when(mMockWifiManager.getPrivilegedConfiguredNetworks())
+                .thenReturn(Arrays.asList(unmanagedConfig));
+        tracker.onStart();
+        mTestLooper.dispatchAll();
+        verify(mMockContext).registerReceiver(
+                mBroadcastReceiverCaptor.capture(), any(), any(), any());
+
+        when(mMockWifiManager.getScanResults()).thenReturn(Arrays.asList(
+                buildScanResult("unmanaged_ssid", "bssid2", START_MILLIS, GOOD_RSSI)));
+        mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
+                new Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION));
+
+        List<WifiEntry> entries = tracker.getWifiEntries();
+        assertThat(entries.size()).isEqualTo(1);
+        WifiEntry entry = entries.get(0);
+        assertThat(entry.getTitle()).isEqualTo("unmanaged_ssid");
+        assertThat(entry.hasAdminRestrictions()).isFalse();
+        assertThat(entry.canOnlyAutoConnect()).isTrue();
+    }
+
+    private void setWifiConfigurationManaged(WifiConfiguration config, boolean isManaged) {
+        try {
+            java.lang.reflect.Field field =
+                    WifiConfiguration.class.getDeclaredField("mIsManaged");
+            field.setAccessible(true);
+            field.setBoolean(config, isManaged);
+        } catch (Exception e) {
+            // Ignore
+        }
     }
 }

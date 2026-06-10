@@ -286,6 +286,7 @@ public class WifiEntry {
     protected boolean mIsAapmEnabled = false;
 
     protected int mWifiNetworkSelectionPolicy = WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+    private boolean mHasManagedWifiAvailable = false;
 
     private Optional<ManageSubscriptionAction> mManageSubscriptionAction = Optional.empty();
 
@@ -318,6 +319,22 @@ public class WifiEntry {
     public synchronized boolean hasWifiSelectionPolicyEnforced() {
         return mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_ONLY
                 || mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE;
+    }
+
+    /**
+     * Sets whether any managed Wi-Fi network is currently available.
+     */
+    public synchronized void setHasManagedWifiAvailable(boolean hasManagedWifiAvailable) {
+        mHasManagedWifiAvailable = hasManagedWifiAvailable;
+    }
+
+    /**
+     * Returns true if connections are restricted to managed Wi-Fi networks only.
+     */
+    protected synchronized boolean isForceManagedWifiOnly() {
+        return mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_ONLY
+                || (mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE
+                        && mHasManagedWifiAvailable);
     }
 
     // Info available for all WifiEntries //
@@ -947,6 +964,14 @@ public class WifiEntry {
      */
     public boolean hasAdminRestrictions() {
         return false;
+    }
+
+    /**
+     * Returns true if this entry can only connect automatically based on IT admin policies.
+     */
+    public synchronized boolean canOnlyAutoConnect() {
+        return !mHasManagedWifiAvailable && !isManaged()
+                && mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE;
     }
 
     /**

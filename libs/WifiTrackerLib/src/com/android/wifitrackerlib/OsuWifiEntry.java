@@ -16,8 +16,6 @@
 
 package com.android.wifitrackerlib;
 
-import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY;
-
 import static androidx.core.util.Preconditions.checkNotNull;
 
 import static com.android.wifitrackerlib.Utils.getBestScanResultByLevel;
@@ -148,6 +146,20 @@ class OsuWifiEntry extends WifiEntry {
                 && getConnectedState() == CONNECTED_STATE_DISCONNECTED;
     }
 
+    /**
+     * Overrides canOnlyAutoConnect to always return false.
+     *
+     * <p>OsuWifiEntry represents an interactive Online Sign-Up onboarding flow for Passpoint
+     * profiles, rather than an active access network for immediate internet connectivity. Because
+     * users must manually tap this entry to initiate sign-up and provision their provider profile,
+     * it cannot automatically connect and should never be restricted to "automatic connections
+     * only" by enterprise Wi-Fi network selection policies.
+     */
+    @Override
+    public boolean canOnlyAutoConnect() {
+        return false;
+    }
+
     @Override
     public synchronized void connect(@Nullable ConnectCallback callback) {
         mConnectCallback = callback;
@@ -212,8 +224,7 @@ class OsuWifiEntry extends WifiEntry {
     @Override
     public synchronized boolean hasAdminRestrictions() {
         if ((mHasAddConfigUserRestriction && !mIsAlreadyProvisioned)
-                || (!isManaged()
-                        && (mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_ONLY))) {
+                || (!isManaged() && isForceManagedWifiOnly())) {
             return true;
         }
         return false;
