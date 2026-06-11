@@ -49,7 +49,6 @@ import static com.android.wifitrackerlib.Utils.getVerboseSummary;
 import android.annotation.SuppressLint;
 import android.app.ActivityManager;
 import android.app.admin.DevicePolicyManager;
-import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -1111,6 +1110,9 @@ public class StandardWifiEntry extends WifiEntry {
         description.append(",").append(scanResult.level);
         int wifiStandard = scanResult.getWifiStandard();
         description.append(",").append(Utils.getStandardString(mContext, wifiStandard));
+        if (Utils.isScanResultForFastTransitionNetwork(scanResult)) {
+            description.append(",FT");
+        }
         if (BuildCompat.isAtLeastT() && wifiStandard == ScanResult.WIFI_STANDARD_11BE) {
             description.append(",mldMac=").append(scanResult.getApMldMacAddress());
             description.append(",linkId=").append(scanResult.getApMloLinkId());
