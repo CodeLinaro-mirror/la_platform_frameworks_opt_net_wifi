@@ -680,6 +680,7 @@ public class WifiPickerTracker extends BaseWifiTracker {
                                                     == CONNECTED_STATE_DISCONNECTED)
                             .collect(toList()));
         }
+        wifiEntries.removeIf(entry -> entry.getLevel() == WIFI_LEVEL_UNREACHABLE);
         Collections.sort(wifiEntries, WifiEntry.WIFI_PICKER_COMPARATOR);
         if (isVerboseLoggingEnabled()) {
             Log.v(TAG, "onWifiEntriesChanged: reason=" + reason);
@@ -801,7 +802,8 @@ public class WifiPickerTracker extends BaseWifiTracker {
             entry.updateScanResultInfo(scanResultsByKey.get(scanKey));
             remainingScanKeys.remove(scanKey);
 
-            return entry.getLevel() == WIFI_LEVEL_UNREACHABLE;
+            return entry.getLevel() == WIFI_LEVEL_UNREACHABLE
+                    && entry.getConnectedState() == CONNECTED_STATE_DISCONNECTED;
         });
 
         // Create new entries for each WifiConfig that has scan results
@@ -886,7 +888,8 @@ public class WifiPickerTracker extends BaseWifiTracker {
 
         // Remove any entry that is now unreachable due to no scans or unsupported
         // security types.
-        mSuggestedWifiEntryCache.removeIf(entry -> entry.getLevel() == WIFI_LEVEL_UNREACHABLE);
+        mSuggestedWifiEntryCache.removeIf(entry -> entry.getLevel() == WIFI_LEVEL_UNREACHABLE
+                && entry.getConnectedState() == CONNECTED_STATE_DISCONNECTED);
     }
 
     @WorkerThread
@@ -925,10 +928,9 @@ public class WifiPickerTracker extends BaseWifiTracker {
                     homeScans, roamingScans);
         }
 
-        // Remove entries that are now unreachable
         mPasspointWifiEntryCache.entrySet()
-                .removeIf(entry -> entry.getValue().getLevel() == WIFI_LEVEL_UNREACHABLE
-                        || (!seenKeys.contains(entry.getKey()))
+                .removeIf(entry -> (entry.getValue().getLevel() == WIFI_LEVEL_UNREACHABLE
+                        || !seenKeys.contains(entry.getKey()))
                         && entry.getValue().getConnectedState() == CONNECTED_STATE_DISCONNECTED);
     }
 
@@ -974,7 +976,8 @@ public class WifiPickerTracker extends BaseWifiTracker {
 
         // Remove entries that are now unreachable
         mOsuWifiEntryCache.entrySet()
-                .removeIf(entry -> entry.getValue().getLevel() == WIFI_LEVEL_UNREACHABLE);
+                .removeIf(entry -> entry.getValue().getLevel() == WIFI_LEVEL_UNREACHABLE
+                        && entry.getValue().getConnectedState() == CONNECTED_STATE_DISCONNECTED);
     }
 
     @TargetApi(VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -1049,7 +1052,8 @@ public class WifiPickerTracker extends BaseWifiTracker {
         // Remove any entry that is now unreachable due to no scans or unsupported
         // security types.
         mKnownNetworkEntryCache.removeIf(
-                entry -> entry.getLevel() == WIFI_LEVEL_UNREACHABLE);
+                entry -> entry.getLevel() == WIFI_LEVEL_UNREACHABLE
+                        && entry.getConnectedState() == CONNECTED_STATE_DISCONNECTED);
     }
 
     @TargetApi(VERSION_CODES.UPSIDE_DOWN_CAKE)
