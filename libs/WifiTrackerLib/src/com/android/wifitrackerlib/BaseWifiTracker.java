@@ -337,7 +337,7 @@ public class BaseWifiTracker {
             mSharedConnectivityManager = context.getSystemService(SharedConnectivityManager.class);
             mSharedConnectivityCallback = createSharedConnectivityCallback();
         }
-        if (mInjector.isWifiStateChangedListenerEnabled() && mInjector.isAtLeastB()) {
+        if (mInjector.isAtLeastB()) {
             mWifiStateChangedListener = new WifiStateChangedListener() {
                 @Override
                 public void onWifiStateChanged() {
@@ -424,8 +424,7 @@ public class BaseWifiTracker {
             mIsInitialized = true;
         });
         IntentFilter filter = new IntentFilter();
-        if (mWifiStateChangedListener != null
-                && mInjector.isWifiStateChangedListenerEnabled() && mInjector.isAtLeastB()) {
+        if (mWifiStateChangedListener != null && mInjector.isAtLeastB()) {
             mWifiManager.addWifiStateChangedListener((c) -> mWorkerHandler.post(c),
                     mWifiStateChangedListener);
         } else {
@@ -475,9 +474,7 @@ public class BaseWifiTracker {
         }
         mScanner.onStop();
         try {
-            if (mWifiStateChangedListener != null
-                    && mInjector.isWifiStateChangedListenerEnabled()
-                    && mInjector.isAtLeastB()) {
+            if (mWifiStateChangedListener != null && mInjector.isAtLeastB()) {
                 mWifiManager.removeWifiStateChangedListener(mWifiStateChangedListener);
             }
             mWifiManager.removeWifiVerboseLoggingStatusChangedListener(mVerboseLoggingListener);
