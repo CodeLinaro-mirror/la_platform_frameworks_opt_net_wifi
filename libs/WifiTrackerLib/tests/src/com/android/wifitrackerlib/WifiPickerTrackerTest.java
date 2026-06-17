@@ -2829,11 +2829,15 @@ public class WifiPickerTrackerTest {
     }
 
     /**
-     * Tests that the BaseWifiTracker.Scanner continues scanning with WifiManager.startScan() after
-     * the first WifiScanner scan fails.
+     * Tests that the BaseWifiTracker.Scanner does NOT fall back to WifiManager.startScan() when
+     * the first WifiScanner scan fails and a connection attempt is in progress. Issuing another
+     * scan while the driver is busy with a connection causes back-to-back scan failures.
+     * The periodic scan loop will resume once the connection completes.
+     *
+     * Expected behavior: WifiManager.startScan() is never called.
      */
     @Test
-    public void testScanner_wifiScannerFailed_scannerContinues() {
+    public void testScanner_wifiScannerFailed_connectionInProgress_scannerSkipsRetry() {
         final WifiPickerTracker wifiPickerTracker = createTestWifiPickerTracker();
         wifiPickerTracker.onStart();
         mTestLooper.dispatchAll();
@@ -2843,15 +2847,50 @@ public class WifiPickerTrackerTest {
                 new Intent(WifiManager.WIFI_STATE_CHANGED_ACTION).putExtra(
                         WifiManager.EXTRA_WIFI_STATE, WifiManager.WIFI_STATE_ENABLED));
 
+        // Simulate a connection in progress.
+        when(mMockWifiInfo.getSupplicantState()).thenReturn(SupplicantState.ASSOCIATING);
+        when(mMockWifiManager.getConnectionInfo()).thenReturn(mMockWifiInfo);
+
         ArgumentCaptor<WifiScanner.ScanListener> mScanListenerCaptor =
                 ArgumentCaptor.forClass(WifiScanner.ScanListener.class);
         verify(mWifiScanner).startScan(any(), mScanListenerCaptor.capture());
-        mTestLooper.moveTimeForward(SCAN_INTERVAL_MILLIS);
-        mTestLooper.dispatchAll();
-        verify(mMockWifiManager, never()).startScan();
 
-        mScanListenerCaptor.getValue().onFailure(0, "Reason");
+        mScanListenerCaptor.getValue().onFailure(WifiScanner.REASON_ABORT, "Scan aborted");
         mTestLooper.dispatchAll();
+
+        // Retry via WifiManager.startScan() must be suppressed.
+        verify(mMockWifiManager, never()).startScan();
+    }
+
+    /**
+     * Tests that the BaseWifiTracker.Scanner falls back to WifiManager.startScan() when the
+     * first WifiScanner scan fails and no connection is in progress.
+     *
+     * Expected behavior: WifiManager.startScan() is called once.
+     */
+    @Test
+    public void testScanner_wifiScannerFailed_noConnectionInProgress_scannerContinues() {
+        final WifiPickerTracker wifiPickerTracker = createTestWifiPickerTracker();
+        wifiPickerTracker.onStart();
+        mTestLooper.dispatchAll();
+        verify(mMockContext).registerReceiver(mBroadcastReceiverCaptor.capture(),
+                any(), any(), any());
+        mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
+                new Intent(WifiManager.WIFI_STATE_CHANGED_ACTION).putExtra(
+                        WifiManager.EXTRA_WIFI_STATE, WifiManager.WIFI_STATE_ENABLED));
+
+        // No connection in progress.
+        when(mMockWifiInfo.getSupplicantState()).thenReturn(SupplicantState.DISCONNECTED);
+        when(mMockWifiManager.getConnectionInfo()).thenReturn(mMockWifiInfo);
+
+        ArgumentCaptor<WifiScanner.ScanListener> mScanListenerCaptor =
+                ArgumentCaptor.forClass(WifiScanner.ScanListener.class);
+        verify(mWifiScanner).startScan(any(), mScanListenerCaptor.capture());
+
+        mScanListenerCaptor.getValue().onFailure(WifiScanner.REASON_ABORT, "Scan aborted");
+        mTestLooper.dispatchAll();
+
+        // Retry via WifiManager.startScan() must proceed normally.
         verify(mMockWifiManager).startScan();
     }
 
@@ -3702,5 +3741,66 @@ public class WifiPickerTrackerTest {
         list.sort(WifiEntry.WIFI_PICKER_COMPARATOR);
 
         assertThat(list).containsExactly(managedEntry, unmanagedEntry).inOrder();
+    }
+
+    @Test
+    public void testGetWifiEntries_unknownOweSsid_entryFiltered() {
+        final ScanResult unknownOweScan =
+                buildScanResult(WifiManager.UNKNOWN_SSID, "bssid0", START_MILLIS);
+        unknownOweScan.capabilities = "[OWE]";
+
+        when(mMockWifiManager.getScanResults())
+                .thenReturn(Collections.singletonList(unknownOweScan));
+
+        final WifiPickerTracker wifiPickerTracker = createTestWifiPickerTracker();
+        wifiPickerTracker.onStart();
+        mTestLooper.dispatchAll();
+        verify(mMockContext).registerReceiver(mBroadcastReceiverCaptor.capture(),
+                any(), any(), any());
+
+        // Trigger scan results available
+        mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
+                new Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION));
+
+        // The OWE entry with unknown SSID should be filtered out
+        assertThat(wifiPickerTracker.getWifiEntries()).isEmpty();
+    }
+
+    @Test
+    public void testGetConnectedEntry_unknownOweSsid_entryFiltered() {
+        final WifiPickerTracker wifiPickerTracker = createTestWifiPickerTracker();
+
+        // Mock connection to an OWE network with unknown SSID
+        when(mMockWifiManager.getCurrentNetwork()).thenReturn(mMockNetwork);
+        when(mMockWifiInfo.getNetworkId()).thenReturn(1);
+        when(mMockWifiInfo.getSSID()).thenReturn(WifiManager.UNKNOWN_SSID);
+        when(mMockWifiInfo.getBSSID()).thenReturn("bssid0");
+        when(mMockWifiInfo.getRssi()).thenReturn(-50);
+        when(mMockWifiInfo.getSupplicantState()).thenReturn(SupplicantState.COMPLETED);
+        when(mMockWifiInfo.isPrimary()).thenReturn(true);
+        when(mMockWifiManager.getConnectionInfo()).thenReturn(mMockWifiInfo);
+        doReturn(true).when(() -> NonSdkApiWrapper.isPrimary(any()));
+
+        // Provide a matching scan result to establish OWE security type
+        final ScanResult unknownOweScan =
+                buildScanResult(WifiManager.UNKNOWN_SSID, "bssid0", START_MILLIS);
+        unknownOweScan.capabilities = "[OWE]";
+        when(mMockWifiManager.getScanResults())
+                .thenReturn(Collections.singletonList(unknownOweScan));
+
+        wifiPickerTracker.onStart();
+        mTestLooper.dispatchAll();
+
+        verify(mMockContext).registerReceiver(mBroadcastReceiverCaptor.capture(),
+                any(), any(), any());
+
+        // Trigger scan results available to process the scan result and link it to the connection
+        mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
+                new Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION));
+        mTestLooper.dispatchAll();
+
+        // The connected OWE entry with unknown SSID should be filtered out
+        assertThat(wifiPickerTracker.getConnectedWifiEntry()).isNull();
+        assertThat(wifiPickerTracker.getWifiEntries()).isEmpty();
     }
 }
