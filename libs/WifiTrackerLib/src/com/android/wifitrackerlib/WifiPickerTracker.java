@@ -562,6 +562,21 @@ public class WifiPickerTracker extends BaseWifiTracker {
     protected void updateWifiEntries(@WifiEntriesChangedReason int reason) {
         List<WifiEntry> activeWifiEntries = new ArrayList<>();
         List<WifiEntry> wifiEntries = new ArrayList<>();
+
+        boolean hasManagedWifiAvailable =
+                mStandardWifiEntryCache.stream().anyMatch(WifiPickerTracker::isAvailableManagedWifi)
+                || mPasspointWifiEntryCache.values().stream()
+                        .anyMatch(WifiPickerTracker::isAvailableManagedWifi)
+                || mSuggestedWifiEntryCache.stream()
+                        .anyMatch(WifiPickerTracker::isAvailableManagedWifi);
+
+        mStandardWifiEntryCache.forEach(
+                entry -> entry.setHasManagedWifiAvailable(hasManagedWifiAvailable));
+        mPasspointWifiEntryCache.values().forEach(
+                entry -> entry.setHasManagedWifiAvailable(hasManagedWifiAvailable));
+        mSuggestedWifiEntryCache.forEach(
+                entry -> entry.setHasManagedWifiAvailable(hasManagedWifiAvailable));
+
         activeWifiEntries.addAll(mStandardWifiEntryCache);
         activeWifiEntries.addAll(mSuggestedWifiEntryCache);
         activeWifiEntries.addAll(mPasspointWifiEntryCache.values());
@@ -728,6 +743,11 @@ public class WifiPickerTracker extends BaseWifiTracker {
         return entry instanceof StandardWifiEntry
                 && TextUtils.equals(entry.getSsid(), WifiManager.UNKNOWN_SSID)
                 && entry.getSecurityTypes().contains(WifiInfo.SECURITY_TYPE_OWE);
+    }
+
+    private static boolean isAvailableManagedWifi(@NonNull WifiEntry entry) {
+        return entry.isManaged() && (entry.canConnect()
+                || entry.getConnectedState() != CONNECTED_STATE_DISCONNECTED);
     }
 
     /**

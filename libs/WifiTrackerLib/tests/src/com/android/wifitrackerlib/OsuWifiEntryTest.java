@@ -17,8 +17,8 @@
 package com.android.wifitrackerlib;
 
 import static com.google.common.truth.Truth.assertThat;
+
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import android.app.admin.DevicePolicyManager;
@@ -27,13 +27,9 @@ import android.content.Context;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.net.wifi.hotspot2.OsuProvider;
-import android.os.Build;
 import android.os.Handler;
 import android.os.UserManager;
 import android.os.test.TestLooper;
-
-
-import androidx.core.os.BuildCompat;
 
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 
@@ -102,6 +98,42 @@ public class OsuWifiEntryTest {
             mMockWifiManager, false /* forSavedNetworksPage */);
 
         entry.setAlreadyProvisioned(false);
+
+        assertThat(entry.hasAdminRestrictions()).isFalse();
+    }
+
+    @Test
+    public void testCanOnlyAutoConnect_returnsFalse() {
+        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+                .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
+        OsuWifiEntry entry = new OsuWifiEntry(mMockInjector, mTestHandler, mMockOsuProvider,
+                mMockWifiManager, false /* forSavedNetworksPage */);
+
+        assertThat(entry.canOnlyAutoConnect()).isFalse();
+    }
+
+    @Test
+    public void testHasAdminRestrictions_policyManagedWhenAvailable_available() {
+        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+                .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
+        OsuWifiEntry entry = new OsuWifiEntry(mMockInjector, mTestHandler, mMockOsuProvider,
+                mMockWifiManager, false /* forSavedNetworksPage */);
+
+        entry.setAlreadyProvisioned(false);
+        entry.setHasManagedWifiAvailable(true);
+
+        assertThat(entry.hasAdminRestrictions()).isTrue();
+    }
+
+    @Test
+    public void testHasAdminRestrictions_policyManagedWhenAvailable_notAvailable() {
+        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+                .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
+        OsuWifiEntry entry = new OsuWifiEntry(mMockInjector, mTestHandler, mMockOsuProvider,
+                mMockWifiManager, false /* forSavedNetworksPage */);
+
+        entry.setAlreadyProvisioned(false);
+        entry.setHasManagedWifiAvailable(false);
 
         assertThat(entry.hasAdminRestrictions()).isFalse();
     }

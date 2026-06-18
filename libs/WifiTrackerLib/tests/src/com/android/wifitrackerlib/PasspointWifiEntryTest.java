@@ -19,8 +19,8 @@ package com.android.wifitrackerlib;
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.verify;
 
 import static com.google.common.truth.Truth.assertThat;
-import static org.junit.Assume.assumeTrue;
 
+import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
@@ -449,6 +449,50 @@ public class PasspointWifiEntryTest {
                 wifiConfig, mMockWifiManager, false /* forSavedNetworksPage */);
 
         assertThat(entry.hasAdminRestrictions()).isTrue();
+    }
+
+    @Test
+    public void testHasAdminRestrictions_policyManagedWhenAvailable_available() {
+        assumeTrue(BuildCompat.isAtLeastT());
+        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+                .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
+        WifiConfiguration wifiConfig = new WifiConfiguration();
+        wifiConfig.SSID = "\"ssid\"";
+        wifiConfig.FQDN = FQDN;
+        wifiConfig.providerFriendlyName = "friendlyName";
+        wifiConfig.enterpriseConfig = new android.net.wifi.WifiEnterpriseConfig();
+        wifiConfig.enterpriseConfig.setEapMethod(android.net.wifi.WifiEnterpriseConfig.Eap.PEAP);
+        wifiConfig.setSecurityParams(SECURITY_TYPE_PASSPOINT_R1_R2);
+        setPasspointUniqueId(wifiConfig, "uniqueId");
+        setWifiConfigurationManaged(wifiConfig, false); // unmanaged
+
+        PasspointWifiEntry entry = new PasspointWifiEntry(mMockInjector, mMockContext, mTestHandler,
+                wifiConfig, mMockWifiManager, false /* forSavedNetworksPage */);
+        entry.setHasManagedWifiAvailable(true);
+
+        assertThat(entry.hasAdminRestrictions()).isTrue();
+    }
+
+    @Test
+    public void testHasAdminRestrictions_policyManagedWhenAvailable_notAvailable() {
+        assumeTrue(BuildCompat.isAtLeastT());
+        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+                .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
+        WifiConfiguration wifiConfig = new WifiConfiguration();
+        wifiConfig.SSID = "\"ssid\"";
+        wifiConfig.FQDN = FQDN;
+        wifiConfig.providerFriendlyName = "friendlyName";
+        wifiConfig.enterpriseConfig = new android.net.wifi.WifiEnterpriseConfig();
+        wifiConfig.enterpriseConfig.setEapMethod(android.net.wifi.WifiEnterpriseConfig.Eap.PEAP);
+        wifiConfig.setSecurityParams(SECURITY_TYPE_PASSPOINT_R1_R2);
+        setPasspointUniqueId(wifiConfig, "uniqueId");
+        setWifiConfigurationManaged(wifiConfig, false); // unmanaged
+
+        PasspointWifiEntry entry = new PasspointWifiEntry(mMockInjector, mMockContext, mTestHandler,
+                wifiConfig, mMockWifiManager, false /* forSavedNetworksPage */);
+        entry.setHasManagedWifiAvailable(false);
+
+        assertThat(entry.hasAdminRestrictions()).isFalse();
     }
 
     @Test

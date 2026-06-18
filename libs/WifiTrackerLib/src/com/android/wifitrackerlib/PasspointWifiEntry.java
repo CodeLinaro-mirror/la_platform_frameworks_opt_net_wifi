@@ -16,7 +16,6 @@
 
 package com.android.wifitrackerlib;
 
-import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY;
 import static android.net.wifi.WifiInfo.DEFAULT_MAC_ADDRESS;
 import static android.net.wifi.WifiInfo.SECURITY_TYPE_PASSPOINT_R1_R2;
 import static android.net.wifi.WifiInfo.SECURITY_TYPE_PASSPOINT_R3;
@@ -308,7 +307,7 @@ public class PasspointWifiEntry extends WifiEntry implements WifiEntry.WifiEntry
 
     @Override
     public synchronized boolean hasAdminRestrictions() {
-        return !isManaged() && (mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        return !isManaged() && isForceManagedWifiOnly();
     }
 
     @Override
