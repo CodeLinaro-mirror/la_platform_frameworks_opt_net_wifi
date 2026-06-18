@@ -264,7 +264,6 @@ public class WifiPickerTrackerTest {
         when(mInjector.getCachedWifiState()).thenAnswer(invocation -> mWifiState);
         when(mInjector.getConnectivityManager()).thenReturn(mMockConnectivityManager);
         when(mInjector.getClock()).thenReturn(mMockClock);
-        when(mInjector.isWifiStateChangedListenerEnabled()).thenReturn(false);
         when(mInjector.isAtLeastB()).thenReturn(false);
     }
 
@@ -327,7 +326,6 @@ public class WifiPickerTrackerTest {
      */
     @Test
     public void testWifiStateChangedListener_updatesWifiStateAndNotifiesListener() {
-        when(mInjector.isWifiStateChangedListenerEnabled()).thenReturn(true);
         when(mInjector.isAtLeastB()).thenReturn(true);
         final WifiPickerTracker wifiPickerTracker = createTestWifiPickerTracker();
         wifiPickerTracker.onStart();
@@ -886,6 +884,151 @@ public class WifiPickerTrackerTest {
         // adding that check now fails the test.
         // assertThat(wifiPickerTracker.getWifiEntries()).isEmpty();
     }
+
+    @Test
+    public void testGetActiveWifiEntries_connectingNetworkNoScans_preservesWifiEntryObject() {
+        final WifiPickerTracker wifiPickerTracker = createTestWifiPickerTracker();
+        final WifiConfiguration config = new WifiConfiguration();
+        config.SSID = "\"ssid\"";
+        config.networkId = 1;
+        when(mMockWifiManager.getPrivilegedConfiguredNetworks())
+                .thenReturn(Collections.singletonList(config));
+        wifiPickerTracker.onStart();
+        mTestLooper.dispatchAll();
+        verify(mMockConnectivityManager).registerNetworkCallback(
+                any(), mNetworkCallbackCaptor.capture(), any());
+        verify(mMockContext).registerReceiver(mBroadcastReceiverCaptor.capture(),
+                any(), any(), any());
+
+        // Simulate connection starting (connecting state)
+        when(mMockWifiInfo.getNetworkId()).thenReturn(1);
+        when(mMockWifiInfo.getRssi()).thenReturn(-50);
+        NetworkInfo networkInfo = new NetworkInfo(
+                ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+        networkInfo.setDetailedState(NetworkInfo.DetailedState.CONNECTING, null, null);
+        mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
+                new Intent(WifiManager.NETWORK_STATE_CHANGED_ACTION)
+                        .putExtra(WifiManager.EXTRA_NETWORK_INFO, networkInfo));
+        mTestLooper.dispatchAll();
+
+        // Verify that we now have an active entry
+        List<WifiEntry> activeEntries = wifiPickerTracker.getActiveWifiEntries();
+        assertThat(activeEntries).hasSize(1);
+        WifiEntry connectingEntry = activeEntries.get(0);
+        assertThat(connectingEntry.getConnectedState())
+                .isEqualTo(WifiEntry.CONNECTED_STATE_CONNECTING);
+
+        // Stub mMockWifiManager.connect() to immediately trigger onSuccess so that mCalledConnect
+        // is set
+        doAnswer(invocation -> {
+            WifiManager.ActionListener listener = invocation.getArgument(1);
+            if (listener != null) {
+                listener.onSuccess();
+            }
+            return null;
+        }).when(mMockWifiManager).connect(anyInt(), any());
+        doAnswer(invocation -> {
+            WifiManager.ActionListener listener = invocation.getArgument(1);
+            if (listener != null) {
+                listener.onSuccess();
+            }
+            return null;
+        }).when(mMockWifiManager).connect(any(WifiConfiguration.class), any());
+
+        // Set a mock callback on it to verify it survives
+        WifiEntry.ConnectCallback mockCallback = mock(WifiEntry.ConnectCallback.class);
+        connectingEntry.connect(mockCallback);
+
+        // Simulate a scan update with NO scan results (empty list)
+        mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
+                new Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION));
+        mTestLooper.dispatchAll();
+
+        // Verify that the entry is STILL in active entries and is the same object instance
+        List<WifiEntry> activeEntriesAfterScan = wifiPickerTracker.getActiveWifiEntries();
+        assertThat(activeEntriesAfterScan).hasSize(1);
+        assertThat(activeEntriesAfterScan.get(0)).isSameInstanceAs(connectingEntry);
+
+        // Simulate connection success to verify the callback is still active and gets triggered
+        mNetworkCallbackCaptor.getValue().onCapabilitiesChanged(
+                mMockNetwork, mMockNetworkCapabilities);
+        mTestLooper.dispatchAll();
+
+        verify(mockCallback).onConnectResult(WifiEntry.ConnectCallback.CONNECT_STATUS_SUCCESS);
+    }
+
+    @Test
+    public void testGetActiveWifiEntries_connectingNetworkFailureNoScans_entryRemoved() {
+        final WifiPickerTracker wifiPickerTracker = createTestWifiPickerTracker();
+        final WifiConfiguration config = new WifiConfiguration();
+        config.SSID = "\"ssid\"";
+        config.networkId = 1;
+        when(mMockWifiManager.getPrivilegedConfiguredNetworks())
+                .thenReturn(Collections.singletonList(config));
+        wifiPickerTracker.onStart();
+        mTestLooper.dispatchAll();
+        verify(mMockConnectivityManager).registerNetworkCallback(
+                any(), mNetworkCallbackCaptor.capture(), any());
+        verify(mMockContext).registerReceiver(mBroadcastReceiverCaptor.capture(),
+                any(), any(), any());
+
+        // Simulate connection starting (connecting state)
+        when(mMockWifiInfo.getNetworkId()).thenReturn(1);
+        when(mMockWifiInfo.getRssi()).thenReturn(-50);
+        NetworkInfo networkInfo = new NetworkInfo(
+                ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+        networkInfo.setDetailedState(NetworkInfo.DetailedState.CONNECTING, null, null);
+        mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
+                new Intent(WifiManager.NETWORK_STATE_CHANGED_ACTION)
+                        .putExtra(WifiManager.EXTRA_NETWORK_INFO, networkInfo));
+        mTestLooper.dispatchAll();
+
+        // Verify that we now have an active entry
+        List<WifiEntry> activeEntries = wifiPickerTracker.getActiveWifiEntries();
+        assertThat(activeEntries).hasSize(1);
+        WifiEntry connectingEntry = activeEntries.get(0);
+        assertThat(connectingEntry.getConnectedState())
+                .isEqualTo(WifiEntry.CONNECTED_STATE_CONNECTING);
+
+        // Stub mMockWifiManager.connect() to immediately trigger onSuccess so that mCalledConnect
+        // is set
+        doAnswer(invocation -> {
+            WifiManager.ActionListener listener = invocation.getArgument(1);
+            if (listener != null) {
+                listener.onSuccess();
+            }
+            return null;
+        }).when(mMockWifiManager).connect(anyInt(), any());
+        doAnswer(invocation -> {
+            WifiManager.ActionListener listener = invocation.getArgument(1);
+            if (listener != null) {
+                listener.onSuccess();
+            }
+            return null;
+        }).when(mMockWifiManager).connect(any(WifiConfiguration.class), any());
+
+        // Set a mock callback on it to verify it survives
+        WifiEntry.ConnectCallback mockCallback = mock(WifiEntry.ConnectCallback.class);
+        connectingEntry.connect(mockCallback);
+
+        // Simulate a scan update with NO scan results (empty list)
+        mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
+                new Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION));
+        mTestLooper.dispatchAll();
+
+        // Simulate connection failure
+        NetworkInfo failedNetworkInfo = new NetworkInfo(
+                ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+        failedNetworkInfo.setDetailedState(NetworkInfo.DetailedState.FAILED, null, null);
+        mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
+                new Intent(WifiManager.NETWORK_STATE_CHANGED_ACTION)
+                        .putExtra(WifiManager.EXTRA_NETWORK_INFO, failedNetworkInfo));
+        mTestLooper.dispatchAll();
+
+        // Verify that the entry is removed from active entries since it's failed and unreachable
+        assertThat(wifiPickerTracker.getActiveWifiEntries()).isEmpty();
+    }
+
 
     /**
      * Tests that an L2 connected network (i.e. from NETWORK_STATE_CHANGED) will correctly be

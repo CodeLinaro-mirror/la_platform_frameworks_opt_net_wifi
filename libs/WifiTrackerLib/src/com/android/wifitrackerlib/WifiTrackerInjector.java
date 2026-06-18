@@ -170,13 +170,6 @@ public class WifiTrackerInjector {
     }
 
     /**
-     * Injection wrapper for NonSdkApiWrapper.isWifiStateChangedListenerEnabled().
-     */
-    public boolean isWifiStateChangedListenerEnabled() {
-        return NonSdkApiWrapper.isWifiStateChangedListenerEnabled();
-    }
-
-    /**
      * Injection wrapper for checking the SDK level is at least Baklava.
      */
     public boolean isAtLeastB() {
