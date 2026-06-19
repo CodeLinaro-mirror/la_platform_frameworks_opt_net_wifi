@@ -16,7 +16,6 @@
 
 package com.android.wifitrackerlib;
 
-import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY;
 import static android.net.wifi.WifiConfiguration.NetworkSelectionStatus.DISABLED_AUTHENTICATION_FAILURE;
 import static android.net.wifi.WifiConfiguration.NetworkSelectionStatus.DISABLED_AUTHENTICATION_NO_CREDENTIALS;
 import static android.net.wifi.WifiConfiguration.NetworkSelectionStatus.DISABLED_BY_WRONG_PASSWORD;
@@ -1227,8 +1226,7 @@ public class StandardWifiEntry extends WifiEntry {
     @Override
     public synchronized boolean hasAdminRestrictions() {
         if ((mHasAddConfigUserRestriction && !(isSaved() || isSuggestion())) || mIsAdminRestricted
-                || (!isManaged()
-                    && (mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_ONLY))) {
+                || (!isManaged() && isForceManagedWifiOnly())) {
             return true;
         }
         return false;
