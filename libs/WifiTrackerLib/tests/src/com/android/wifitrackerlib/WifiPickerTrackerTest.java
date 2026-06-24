@@ -3951,6 +3951,32 @@ public class WifiPickerTrackerTest {
     }
 
     @Test
+    public void testHandleConnectivityReportAvailable_triggersOnWifiEntriesChanged() {
+        final WifiPickerTracker wifiPickerTracker = createTestWifiPickerTracker();
+        ArgumentCaptor<ConnectivityDiagnosticsManager.ConnectivityDiagnosticsCallback>
+                diagnosticsCallbackCaptor = ArgumentCaptor.forClass(
+                ConnectivityDiagnosticsManager.ConnectivityDiagnosticsCallback.class);
+
+        wifiPickerTracker.onStart();
+        mTestLooper.dispatchAll();
+
+        verify(mMockConnectivityDiagnosticsManager).registerConnectivityDiagnosticsCallback(
+                any(), any(), diagnosticsCallbackCaptor.capture());
+
+        ConnectivityDiagnosticsManager.ConnectivityReport report = mock(
+                ConnectivityDiagnosticsManager.ConnectivityReport.class);
+        when(report.getNetwork()).thenReturn(mMockNetwork);
+
+        // Reset callback invocation counts to verify it triggers on report available
+        Mockito.reset(mMockCallback);
+
+        diagnosticsCallbackCaptor.getValue().onConnectivityReportAvailable(report);
+        mTestLooper.dispatchAll();
+
+        verify(mMockCallback).onWifiEntriesChanged(anyInt());
+    }
+
+    @Test
     public void testUpdateWifiEntries_policyManagedWhenAvailable_blocksUnmanaged() {
         assumeTrue(BuildCompat.isAtLeastT());
         doReturn(true).when(() -> NonSdkApiWrapper.isManagedWifiForMumEnabled());
