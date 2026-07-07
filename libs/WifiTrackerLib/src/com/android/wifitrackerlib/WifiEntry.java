@@ -331,7 +331,7 @@ public class WifiEntry {
     /**
      * Returns true if connections are restricted to managed Wi-Fi networks only.
      */
-    protected synchronized boolean isForceManagedWifiOnly() {
+    public synchronized boolean isForceManagedWifiOnly() {
         return mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_ONLY
                 || (mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE
                         && mHasManagedWifiAvailable);
