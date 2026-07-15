@@ -45,7 +45,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
-import android.app.admin.PolicyIdentifier;
+import android.app.admin.policy.DeviceConnectivityManagement.Wifi;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -3980,7 +3980,7 @@ public class WifiPickerTrackerTest {
     public void testUpdateWifiEntries_policyManagedWhenAvailable_blocksUnmanaged() {
         assumeTrue(BuildCompat.isAtLeastT());
         doReturn(true).when(() -> NonSdkApiWrapper.isManagedWifiForMumEnabled());
-        doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+        doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
 
         final WifiPickerTracker tracker = createTestWifiPickerTracker();
@@ -4023,7 +4023,7 @@ public class WifiPickerTrackerTest {
     public void testUpdateWifiEntries_policyManagedWhenAvailable_managedNotAvailable() {
         assumeTrue(BuildCompat.isAtLeastT());
         doReturn(true).when(() -> NonSdkApiWrapper.isManagedWifiForMumEnabled());
-        doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+        doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
 
         final WifiPickerTracker tracker = createTestWifiPickerTracker();

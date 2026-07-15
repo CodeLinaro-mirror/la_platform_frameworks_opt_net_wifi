@@ -55,8 +55,8 @@ import static org.mockito.Mockito.when;
 
 import android.app.ActivityManager;
 import android.app.admin.DevicePolicyManager;
-import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
+import android.app.admin.policy.DeviceConnectivityManagement.Wifi;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.res.Resources;
@@ -2659,7 +2659,7 @@ public class StandardWifiEntryTest {
     @Test
     public void testHasAdminRestrictions_policyManagedOnly_unmanaged_returnsTrue() {
         assumeTrue(BuildCompat.isAtLeastT());
-        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY)
+        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
         WifiConfiguration config = new WifiConfiguration();
         config.SSID = "\"ssid\"";
@@ -2678,7 +2678,7 @@ public class StandardWifiEntryTest {
     public void testHasAdminRestrictions_policyManagedOnly_managed_returnsFalse() {
         assumeTrue(BuildCompat.isAtLeastT());
         ExtendedMockito.doReturn(true).when(() -> NonSdkApiWrapper.isManagedWifiForMumEnabled());
-        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY)
+        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
         WifiConfiguration config = new WifiConfiguration();
         config.SSID = "\"ssid\"";
@@ -2696,7 +2696,7 @@ public class StandardWifiEntryTest {
     @Test
     public void testHasAdminRestrictions_policyManagedOnly_flagDisabled_returnsFalse() {
         assumeTrue(BuildCompat.isAtLeastT());
-        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION)
+        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
         WifiConfiguration config = new WifiConfiguration();
         config.SSID = "\"ssid\"";
@@ -2714,7 +2714,7 @@ public class StandardWifiEntryTest {
     @Test
     public void testHasAdminRestrictions_policyManagedWhenAvailable_available() {
         assumeTrue(BuildCompat.isAtLeastT());
-        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
         WifiConfiguration config = new WifiConfiguration();
         config.SSID = "\"ssid\"";
@@ -2733,7 +2733,7 @@ public class StandardWifiEntryTest {
     @Test
     public void testHasAdminRestrictions_policyManagedWhenAvailable_notAvailable() {
         assumeTrue(BuildCompat.isAtLeastT());
-        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
         WifiConfiguration config = new WifiConfiguration();
         config.SSID = "\"ssid\"";
@@ -2753,7 +2753,7 @@ public class StandardWifiEntryTest {
     @Test
     public void testHasWifiSelectionPolicyEnforced_policyManagedOnly_returnsTrue() {
         assumeTrue(BuildCompat.isAtLeastT());
-        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY)
+        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
         WifiConfiguration config = new WifiConfiguration();
         config.SSID = "\"ssid\"";
@@ -2770,7 +2770,7 @@ public class StandardWifiEntryTest {
     @Test
     public void testHasWifiSelectionPolicyEnforced_policyManagedWhenAvailable_returnsTrue() {
         assumeTrue(BuildCompat.isAtLeastT());
-        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
         WifiConfiguration config = new WifiConfiguration();
         config.SSID = "\"ssid\"";
@@ -2787,7 +2787,7 @@ public class StandardWifiEntryTest {
     @Test
     public void testHasWifiSelectionPolicyEnforced_policyNoRestriction_returnsFalse() {
         assumeTrue(BuildCompat.isAtLeastT());
-        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION)
+        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
         WifiConfiguration config = new WifiConfiguration();
         config.SSID = "\"ssid\"";
@@ -2805,7 +2805,7 @@ public class StandardWifiEntryTest {
     public void testCanOnlyAutoConnect_unmanaged_policyManagedWhenAvailable_returnsTrue() {
         assumeTrue(BuildCompat.isAtLeastT());
         ExtendedMockito.doReturn(true).when(() -> NonSdkApiWrapper.isManagedWifiForMumEnabled());
-        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
         WifiConfiguration config = new WifiConfiguration();
         config.SSID = "\"ssid\"";
@@ -2825,7 +2825,7 @@ public class StandardWifiEntryTest {
     public void testCanOnlyAutoConnect_unmanaged_policyManagedWhenAvailable_available() {
         assumeTrue(BuildCompat.isAtLeastT());
         ExtendedMockito.doReturn(true).when(() -> NonSdkApiWrapper.isManagedWifiForMumEnabled());
-        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
         WifiConfiguration config = new WifiConfiguration();
         config.SSID = "\"ssid\"";
@@ -2845,7 +2845,7 @@ public class StandardWifiEntryTest {
     public void testCanOnlyAutoConnect_managed_policyManagedWhenAvailable_returnsFalse() {
         assumeTrue(BuildCompat.isAtLeastT());
         ExtendedMockito.doReturn(true).when(() -> NonSdkApiWrapper.isManagedWifiForMumEnabled());
-        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
         WifiConfiguration config = new WifiConfiguration();
         config.SSID = "\"ssid\"";

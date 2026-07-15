@@ -16,7 +16,6 @@
 
 package com.android.wifitrackerlib;
 
-import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
 import static android.app.admin.flags.Flags.policyStreamlining;
 import static android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection;
 import static android.net.wifi.flags.Flags.hotspotNetworkConnectingStateForDetailsPage;
@@ -27,8 +26,8 @@ import static com.android.wifi.flags.Flags.mloLinkSpeedApi;
 import static com.android.wifi.flags.Flags.multiUserWifiEnhancement;
 
 import android.app.admin.DevicePolicyManager;
-import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
+import android.app.admin.policy.DeviceConnectivityManagement.Wifi;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -182,18 +181,17 @@ public class NonSdkApiWrapper {
      */
     public static int getWifiNetworkSelectionPolicy(@Nullable DevicePolicyManager dpm) {
         if (dpm == null) {
-            return WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+            return Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
                 && managedWifiForMum()
                 && policyStreamlining()
                 && policyStreamliningWifiNetworkSelection()) {
-            Integer policy = dpm.getResolvedDeviceWidePolicy(
-                    PolicyIdentifier.WIFI_NETWORK_SELECTION);
+            Integer policy = dpm.getResolvedDeviceWidePolicy(Wifi.WIFI_NETWORK_SELECTION);
             if (policy != null) {
                 return policy;
             }
         }
-        return WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+        return Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
     }
 }
