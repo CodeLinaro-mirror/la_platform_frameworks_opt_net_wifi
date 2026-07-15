@@ -284,6 +284,7 @@ public class WifiEntry {
     protected boolean mCalledDisconnect = false;
 
     protected boolean mIsAapmEnabled = false;
+    protected boolean mIsAapmWifiFeatureEnabled = false;
 
     protected int mWifiNetworkSelectionPolicy = WIFI_NETWORK_SELECTION_NO_RESTRICTION;
     private boolean mHasManagedWifiAvailable = false;
@@ -307,6 +308,10 @@ public class WifiEntry {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
                 && Flags.aapmFeatureDisableInsecureWifiAutojoin()) {
             mIsAapmEnabled = mInjector.isAapmEnabled();
+            if (mInjector.isAtLeastCinnamonBun1()
+                    && Flags.aapmFeatureDisableInsecureWifiAutojoinV2()) {
+                mIsAapmWifiFeatureEnabled = mInjector.isAapmWifiFeatureEnabled();
+            }
         }
     }
 
@@ -1518,6 +1523,17 @@ public class WifiEntry {
     public synchronized void updateAapmState(boolean isEnabled) {
         if (mIsAapmEnabled != isEnabled) {
             mIsAapmEnabled = isEnabled;
+            notifyOnUpdated();
+        }
+    }
+
+    /**
+     * Updates the Advanced Protection Mode Wi-Fi feature enabled state.
+     * Triggers a listener update if the state changes to refresh the UI.
+     */
+    public synchronized void updateAapmWifiFeatureEnabledState(boolean isEnabled) {
+        if (mIsAapmWifiFeatureEnabled != isEnabled) {
+            mIsAapmWifiFeatureEnabled = isEnabled;
             notifyOnUpdated();
         }
     }

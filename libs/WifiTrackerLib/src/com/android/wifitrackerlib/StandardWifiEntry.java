@@ -634,6 +634,7 @@ public class StandardWifiEntry extends WifiEntry {
 
         if (Flags.aapmFeatureDisableInsecureWifiAutojoin()
                 && mIsAapmEnabled
+                && mIsAapmWifiFeatureEnabled
                 && !mTargetWifiConfig.isAutoJoinInAdvancedProtectionModeEnabled()) {
             return false;
         }
