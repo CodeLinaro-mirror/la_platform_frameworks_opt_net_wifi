@@ -50,6 +50,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.security.Flags;
+import android.security.advancedprotection.AdvancedProtectionFeature;
 import android.security.advancedprotection.AdvancedProtectionManager;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
@@ -69,6 +70,7 @@ import java.lang.ref.WeakReference;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Base class for WifiTracker functionality.
@@ -111,6 +113,8 @@ public class BaseWifiTracker {
     @Nullable protected AdvancedProtectionManager mAapmManager;
 
     @Nullable private final AdvancedProtectionManager.Callback mAapmCallback;
+
+    @Nullable private final Consumer<List<AdvancedProtectionFeature>> mAapmWifiFeatureCallback;
 
     class WifiTrackerLifecycleObserver implements LifecycleObserver {
         @OnLifecycleEvent(Lifecycle.Event.ON_START)
@@ -385,9 +389,35 @@ public class BaseWifiTracker {
                     });
                 }
             };
+            if (mInjector.isAtLeastCinnamonBun1()
+                    && Flags.aapmFeatureDisableInsecureWifiAutojoinV2()) {
+                mAapmWifiFeatureCallback = features -> {
+                    mWorkerHandler.post(() -> {
+                        if (features == null) {
+                            return;
+                        }
+                        for (AdvancedProtectionFeature feature : features) {
+                            if (feature != null
+                                    && feature.getId()
+                                            == AdvancedProtectionManager
+                                                    .FEATURE_ID_DISALLOW_INSECURE_WIFI_AUTOJOIN) {
+                                boolean isEnabled = feature.isEnabled();
+                                mInjector.setAapmWifiFeatureEnabled(isEnabled);
+                                for (WifiEntry entry : getAllWifiEntries()) {
+                                    entry.updateAapmWifiFeatureEnabledState(isEnabled);
+                                }
+                                break;
+                            }
+                        }
+                    });
+                };
+            } else {
+                mAapmWifiFeatureCallback = null;
+            }
         } else {
             mAapmManager = null;
             mAapmCallback = null;
+            mAapmWifiFeatureCallback = null;
         }
     }
 
@@ -461,6 +491,14 @@ public class BaseWifiTracker {
         if (mAapmManager != null && mAapmCallback != null) {
             mAapmManager.registerAdvancedProtectionCallback(mWorkerHandler::post, mAapmCallback);
         }
+        if (mAapmManager != null && mAapmWifiFeatureCallback != null) {
+            mAapmManager.registerAdvancedProtectionFeatureCallback(
+                    new int[] {
+                        AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSECURE_WIFI_AUTOJOIN
+                    },
+                    mWorkerHandler::post,
+                    mAapmWifiFeatureCallback);
+        }
     }
 
     /**
@@ -494,6 +532,9 @@ public class BaseWifiTracker {
             }
             if (mAapmManager != null && mAapmCallback != null) {
                 mAapmManager.unregisterAdvancedProtectionCallback(mAapmCallback);
+            }
+            if (mAapmManager != null && mAapmWifiFeatureCallback != null) {
+                mAapmManager.unregisterAdvancedProtectionFeatureCallback(mAapmWifiFeatureCallback);
             }
         } catch (IllegalArgumentException e) {
             // Not registered yet, possibly due to a client manually calling onStop() to clean up
