@@ -24,14 +24,17 @@ import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.UserManager;
 import android.security.Flags;
+import android.security.advancedprotection.AdvancedProtectionFeature;
 import android.security.advancedprotection.AdvancedProtectionManager;
 import android.util.ArraySet;
+import android.util.Log;
 
 import androidx.annotation.AnyThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -53,7 +56,8 @@ public class WifiTrackerInjector {
     private volatile boolean mIsVerboseLoggingEnabledForUserdebug;
     private volatile boolean mIsVerboseLoggingDisabledByClient = false;
     @Nullable private final AdvancedProtectionManager mAapmManager;
-    private boolean mIsAapmEnabled = false;
+    private volatile boolean mIsAapmEnabled = false;
+    private volatile Boolean mIsAapmWifiFeatureEnabled = null;
 
     // TODO(b/201571677): Migrate the rest of the common objects to WifiTrackerInjector.
     WifiTrackerInjector(@NonNull Context context, Clock clock) {
@@ -75,7 +79,7 @@ public class WifiTrackerInjector {
                 && Build.TYPE.equals("userdebug");
 
         // TODO(b/477286489): Update to Build.VERSION.SDK_INT > Build.VERSION_CODES.BAKLAVA
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
+        if (isAtLeastB()
                 && Flags.aapmFeatureDisableInsecureWifiAutojoin()) {
             mAapmManager = mContext.getSystemService(AdvancedProtectionManager.class);
             if (mAapmManager != null) {
@@ -173,7 +177,11 @@ public class WifiTrackerInjector {
      * Injection wrapper for checking the SDK level is at least Baklava.
      */
     public boolean isAtLeastB() {
-        return Build.VERSION.SDK_INT > Build.VERSION_CODES.VANILLA_ICE_CREAM;
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA;
+    }
+
+    boolean isAtLeastCinnamonBun1() {
+        return Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1;
     }
 
     public boolean isAapmEnabled() {
@@ -181,6 +189,58 @@ public class WifiTrackerInjector {
     }
 
     public void setAapmEnabled(boolean isEnabled) {
-        mIsAapmEnabled = isEnabled;
+        synchronized (this) {
+            mIsAapmEnabled = isEnabled;
+        }
+    }
+
+    void setAapmWifiFeatureEnabled(boolean isEnabled) {
+        synchronized (this) {
+            mIsAapmWifiFeatureEnabled = isEnabled;
+        }
+    }
+
+    /** Returns whether the AAPM Wi-Fi feature is enabled. */
+    public boolean isAapmWifiFeatureEnabled() {
+        if (!Flags.aapmFeatureDisableInsecureWifiAutojoinV2()) {
+            return false;
+        }
+
+        Boolean result = mIsAapmWifiFeatureEnabled;
+        if (result == null) {
+            synchronized (this) {
+                result = mIsAapmWifiFeatureEnabled;
+                if (result == null) {
+                    result = queryAapmWifiFeatureEnabled();
+                    if (result == null) {
+                        return false;
+                    }
+                    mIsAapmWifiFeatureEnabled = result;
+                }
+            }
+        }
+        return Boolean.TRUE.equals(result);
+    }
+
+    @Nullable
+    private Boolean queryAapmWifiFeatureEnabled() {
+        if (isAtLeastCinnamonBun1()
+                && mAapmManager != null
+                && Flags.aapmFeatureDisableInsecureWifiAutojoinV2()) {
+            try {
+                List<AdvancedProtectionFeature> features =
+                        mAapmManager.getAdvancedProtectionFeatures(new int[] {
+                            AdvancedProtectionManager
+                                    .FEATURE_ID_DISALLOW_INSECURE_WIFI_AUTOJOIN
+                        });
+                if (features != null && !features.isEmpty() && features.get(0) != null) {
+                    return features.get(0).isEnabled();
+                }
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Failed to query AAPM Wi-Fi feature enabled state", e);
+                return null;
+            }
+        }
+        return false;
     }
 }

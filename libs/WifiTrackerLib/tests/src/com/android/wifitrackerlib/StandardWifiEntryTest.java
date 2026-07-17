@@ -185,6 +185,7 @@ public class StandardWifiEntryTest {
         when(mMockInjector.getUserManager()).thenReturn(mUserManager);
         when(mMockInjector.getDevicePolicyManager()).thenReturn(mDevicePolicyManager);
         when(ActivityManager.getCurrentUser()).thenReturn(TEST_CURRENT_USER);
+        when(mMockInjector.isAapmWifiFeatureEnabled()).thenReturn(false);
 
         when(mMockInjector.getContext()).thenReturn(mMockContext);
         when(mMockContext.getSystemService(AdvancedProtectionManager.class))
@@ -2437,6 +2438,8 @@ public class StandardWifiEntryTest {
 
         // But AAPM restriction says NO
         doReturn(false).when(config).isAutoJoinInAdvancedProtectionModeEnabled();
+        when(mMockInjector.isAtLeastCinnamonBun1()).thenReturn(true);
+        when(mMockInjector.isAapmWifiFeatureEnabled()).thenReturn(true);
 
         StandardWifiEntry entry = new StandardWifiEntry(
                 mMockInjector, mTestHandler,
@@ -2460,6 +2463,8 @@ public class StandardWifiEntryTest {
 
         // AAPM restriction says YES (Allowed)
         doReturn(true).when(config).isAutoJoinInAdvancedProtectionModeEnabled();
+        when(mMockInjector.isAtLeastCinnamonBun1()).thenReturn(true);
+        when(mMockInjector.isAapmWifiFeatureEnabled()).thenReturn(true);
 
         StandardWifiEntry entry = new StandardWifiEntry(
                 mMockInjector, mTestHandler,
@@ -2484,6 +2489,7 @@ public class StandardWifiEntryTest {
 
         // AAPM logic says this network is secure enough to autojoin
         doReturn(true).when(config).isAutoJoinInAdvancedProtectionModeEnabled();
+        when(mMockInjector.isAapmWifiFeatureEnabled()).thenReturn(true);
 
         StandardWifiEntry entry = new StandardWifiEntry(
                 mMockInjector, mTestHandler,
@@ -2494,6 +2500,56 @@ public class StandardWifiEntryTest {
         entry.updateAapmState(true);
 
         // Should return false
+        assertThat(entry.isAutoJoinEnabled()).isFalse();
+    }
+
+    @Test
+    @EnableFlags({
+            Flags.FLAG_AAPM_FEATURE_DISABLE_INSECURE_WIFI_AUTOJOIN,
+            Flags.FLAG_AAPM_FEATURE_DISABLE_INSECURE_WIFI_AUTOJOIN_V2
+    })
+    public void testIsAutoJoinEnabled_v2Enabled_featureDisabled_delegatesToConfig() {
+        WifiConfiguration config = spy(new WifiConfiguration());
+        config.SSID = "\"ssid\"";
+        config.networkId = 1;
+        config.allowAutojoin = true;
+
+        doReturn(false).when(config).isAutoJoinInAdvancedProtectionModeEnabled();
+        when(mMockInjector.isAtLeastCinnamonBun1()).thenReturn(true);
+        when(mMockInjector.isAapmWifiFeatureEnabled()).thenReturn(false);
+
+        StandardWifiEntry entry = new StandardWifiEntry(
+                mMockInjector, mTestHandler,
+                new StandardWifiEntryKey(config), Collections.singletonList(config), null,
+                mMockWifiManager, false /* forSavedNetworksPage */);
+
+        entry.updateAapmState(true);
+
+        assertThat(entry.isAutoJoinEnabled()).isTrue();
+    }
+
+    @Test
+    @EnableFlags({
+            Flags.FLAG_AAPM_FEATURE_DISABLE_INSECURE_WIFI_AUTOJOIN,
+            Flags.FLAG_AAPM_FEATURE_DISABLE_INSECURE_WIFI_AUTOJOIN_V2
+    })
+    public void testIsAutoJoinEnabled_v2Enabled_featureEnabled_returnsFalse() {
+        WifiConfiguration config = spy(new WifiConfiguration());
+        config.SSID = "\"ssid\"";
+        config.networkId = 1;
+        config.allowAutojoin = true;
+
+        doReturn(false).when(config).isAutoJoinInAdvancedProtectionModeEnabled();
+        when(mMockInjector.isAtLeastCinnamonBun1()).thenReturn(true);
+        when(mMockInjector.isAapmWifiFeatureEnabled()).thenReturn(true);
+
+        StandardWifiEntry entry = new StandardWifiEntry(
+                mMockInjector, mTestHandler,
+                new StandardWifiEntryKey(config), Collections.singletonList(config), null,
+                mMockWifiManager, false /* forSavedNetworksPage */);
+
+        entry.updateAapmState(true);
+
         assertThat(entry.isAutoJoinEnabled()).isFalse();
     }
 
