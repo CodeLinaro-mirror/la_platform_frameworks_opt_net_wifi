@@ -16,7 +16,7 @@
 
 package com.android.wifitrackerlib;
 
-import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+import static android.app.admin.policy.DeviceConnectivityManagement.Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
 
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.WifiSsidPolicy;

@@ -28,7 +28,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 import android.app.admin.DevicePolicyManager;
-import android.app.admin.PolicyIdentifier;
+import android.app.admin.policy.DeviceConnectivityManagement.Wifi;
 import android.content.Context;
 import android.content.res.Resources;
 import android.net.ConnectivityDiagnosticsManager;
@@ -43,7 +43,6 @@ import android.net.wifi.hotspot2.pps.Credential;
 import android.net.wifi.hotspot2.pps.HomeSp;
 import android.os.Handler;
 import android.os.test.TestLooper;
-
 
 import androidx.core.os.BuildCompat;
 
@@ -433,7 +432,7 @@ public class PasspointWifiEntryTest {
     @Test
     public void testHasAdminRestrictions_policyManagedOnly_unmanaged_returnsTrue() {
         assumeTrue(BuildCompat.isAtLeastT());
-        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY)
+        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
         WifiConfiguration wifiConfig = new WifiConfiguration();
         wifiConfig.SSID = "\"ssid\"";
@@ -454,7 +453,7 @@ public class PasspointWifiEntryTest {
     @Test
     public void testHasAdminRestrictions_policyManagedWhenAvailable_available() {
         assumeTrue(BuildCompat.isAtLeastT());
-        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
         WifiConfiguration wifiConfig = new WifiConfiguration();
         wifiConfig.SSID = "\"ssid\"";
@@ -476,7 +475,7 @@ public class PasspointWifiEntryTest {
     @Test
     public void testHasAdminRestrictions_policyManagedWhenAvailable_notAvailable() {
         assumeTrue(BuildCompat.isAtLeastT());
-        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
+        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
         WifiConfiguration wifiConfig = new WifiConfiguration();
         wifiConfig.SSID = "\"ssid\"";
@@ -498,7 +497,7 @@ public class PasspointWifiEntryTest {
     @Test
     public void testCanConnect_hasAdminRestrictions_returnsFalse() {
         assumeTrue(BuildCompat.isAtLeastT());
-        ExtendedMockito.doReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY)
+        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
         WifiConfiguration wifiConfig = new WifiConfiguration();
         wifiConfig.SSID = "\"ssid\"";
