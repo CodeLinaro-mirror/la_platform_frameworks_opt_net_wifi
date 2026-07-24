@@ -147,6 +147,7 @@ public class StandardWifiEntryTest {
                 .spyStatic(NonSdkApiWrapper.class)
                 .spyStatic(Utils.class)
                 .mockStatic(ActivityManager.class)
+                .spyStatic(UserManager.class)
                 .strictness(Strictness.LENIENT)
                 .startMocking();
 
@@ -1958,6 +1959,35 @@ public class StandardWifiEntryTest {
     public void testConnect_guestUser_sharedOnCreationSetToFalse() {
         assumeTrue(BuildCompat.isAtLeastT());
         when(mUserManager.isGuestUser()).thenReturn(true);
+        when(mMockResources.getBoolean(R.bool.wifitrackerlib_config_saveOpenNetworksAsShared))
+                .thenReturn(true);
+        ScanResult openScan = buildScanResult("ssid", "bssid0", 0, TestUtils.GOOD_RSSI);
+        openScan.capabilities = "";
+        StandardWifiEntry entry = new StandardWifiEntry(
+                mMockInjector, mTestHandler,
+                ssidAndSecurityTypeToStandardWifiEntryKey("ssid", SECURITY_TYPE_OPEN,
+                        true /* shouldUseScanFallback */),
+                null, Collections.singletonList(openScan),
+                mMockWifiManager, false /* forSavedNetworksPage */);
+        ArgumentCaptor<WifiConfiguration> connectConfigCaptor =
+                ArgumentCaptor.forClass(WifiConfiguration.class);
+
+        entry.connect(null, true /* sharedOnCreation */);
+        verify(mMockWifiManager).connect(connectConfigCaptor.capture(), any());
+
+        WifiConfiguration connectConfig = connectConfigCaptor.getValue();
+        assertThat(Utils.getSecurityTypesFromWifiConfiguration(connectConfig))
+                .isEqualTo(Collections.singletonList(SECURITY_TYPE_OPEN));
+        assertThat(connectConfig.shared).isFalse();
+    }
+
+    @Test
+    public void testConnect_headlessSystemUser_sharedOnCreationSetToFalse() {
+        assumeTrue(BuildCompat.isAtLeastU());
+        ExtendedMockito.doReturn(true)
+                .when(() -> NonSdkApiWrapper.isMultiUserWifiEnhancementEnabled());
+        ExtendedMockito.doReturn(true).when(() -> UserManager.isHeadlessSystemUserMode());
+        when(mUserManager.isSystemUser()).thenReturn(true);
         when(mMockResources.getBoolean(R.bool.wifitrackerlib_config_saveOpenNetworksAsShared))
                 .thenReturn(true);
         ScanResult openScan = buildScanResult("ssid", "bssid0", 0, TestUtils.GOOD_RSSI);
