@@ -405,8 +405,15 @@ public class StandardWifiEntry extends WifiEntry {
             return;
         }
 
-        // All networks saved by guest user should be private by default.
+        // All networks saved from login screen or guest user should be private by default.
         if (BuildCompat.isAtLeastT() && mUserManager != null && mUserManager.isGuestUser()) {
+            sharedOnCreation = false;
+        }
+        if (BuildCompat.isAtLeastU()
+                && NonSdkApiWrapper.isMultiUserWifiEnhancementEnabled()
+                && UserManager.isHeadlessSystemUserMode()
+                && mUserManager != null
+                && mUserManager.isSystemUser()) {
             sharedOnCreation = false;
         }
 
