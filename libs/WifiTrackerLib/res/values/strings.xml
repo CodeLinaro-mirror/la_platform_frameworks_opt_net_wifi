@@ -121,6 +121,9 @@
     <!-- Summary for admin restricted networks [CHAR LIMIT=NONE] -->
     <string name="wifitrackerlib_admin_restricted_network">Not allowed by your organization</string>
 
+    <!-- Summary for policy restricted networks [CHAR LIMIT=50] -->
+    <string name="wifitrackerlib_policy_restricted_network">Blocked by IT policy</string>
+
     <!-- Summary for a hotspot network (used on "Internet" page) [CHAR LIMIT=NONE] -->
     <string name="wifitrackerlib_hotspot_network_summary"><xliff:g id="network name" example="Google Fi">%1$s</xliff:g> from <xliff:g id="model name" example="Pixel 7">%2$s</xliff:g></string>
 
