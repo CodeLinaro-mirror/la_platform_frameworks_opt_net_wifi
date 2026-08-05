@@ -45,8 +45,7 @@
     <string name="wifi_connected_low_quality" msgid="4478331645458058445">"Låg kvalitet"</string>
     <string name="wifi_connected_less_secure" msgid="2385231117439764954">"<xliff:g id="SECURITY_TYPE">%1$s</xliff:g> (mindre säker)"</string>
     <string name="wifitrackerlib_admin_restricted_network" msgid="5439914801076897515">"Tillåts inte av din organisation"</string>
-    <!-- no translation found for wifitrackerlib_policy_restricted_network (7131619374023480450) -->
-    <skip />
+    <string name="wifitrackerlib_policy_restricted_network" msgid="7131619374023480450">"Blockeras av IT-princip"</string>
     <string name="wifitrackerlib_hotspot_network_summary" msgid="7661086683527884190">"<xliff:g id="NETWORK_NAME">%1$s</xliff:g> från <xliff:g id="MODEL_NAME">%2$s</xliff:g>"</string>
     <string name="wifitrackerlib_hotspot_network_summary_new" msgid="1165705867298669621">"{DEVICE_TYPE,select, PHONE{{NETWORK_NAME} från telefonen}TABLET{{NETWORK_NAME} från surfplattan}COMPUTER{{NETWORK_NAME} från datorn}WATCH{{NETWORK_NAME} från klockan}VEHICLE{{NETWORK_NAME} från fordonet}other{{NETWORK_NAME} från enheten}}"</string>
     <string name="wifitrackerlib_hotspot_network_summary_error_generic" msgid="2339836723160908882">"Det gick inte att ansluta. Försök att ansluta igen."</string>
