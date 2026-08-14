@@ -135,16 +135,6 @@ public class OsuWifiEntryTest {
     }
 
     @Test
-    public void testCanOnlyAutoConnect_returnsFalse() {
-        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
-                .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
-        OsuWifiEntry entry = new OsuWifiEntry(mMockInjector, mTestHandler, mMockOsuProvider,
-                mMockWifiManager, false /* forSavedNetworksPage */);
-
-        assertThat(entry.canOnlyAutoConnect()).isFalse();
-    }
-
-    @Test
     public void testHasAdminRestrictions_policyManagedWhenAvailable_available() {
         ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
                 .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));

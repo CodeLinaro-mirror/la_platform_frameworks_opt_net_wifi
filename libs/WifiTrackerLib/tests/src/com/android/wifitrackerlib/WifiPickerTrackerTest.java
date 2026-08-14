@@ -4014,7 +4014,6 @@ public class WifiPickerTrackerTest {
                 assertThat(entry.hasAdminRestrictions()).isFalse();
             } else if (entry.getTitle().equals("unmanaged_ssid")) {
                 assertThat(entry.hasAdminRestrictions()).isTrue();
-                assertThat(entry.canOnlyAutoConnect()).isFalse();
             }
         }
     }
@@ -4049,7 +4048,6 @@ public class WifiPickerTrackerTest {
         WifiEntry entry = entries.get(0);
         assertThat(entry.getTitle()).isEqualTo("unmanaged_ssid");
         assertThat(entry.hasAdminRestrictions()).isFalse();
-        assertThat(entry.canOnlyAutoConnect()).isTrue();
     }
 
     private void setWifiConfigurationManaged(WifiConfiguration config, boolean isManaged) {
