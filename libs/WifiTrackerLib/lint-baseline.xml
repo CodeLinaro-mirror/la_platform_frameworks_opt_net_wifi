@@ -63,4 +63,103 @@
             column="32"/>
     </issue>
 
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_NO_RESTRICTION` is a flagged API and should be inside an `if (flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `getWifiNetworkSelectionPolicy` with `@RequiresFlag(flags.policy_streamlining_wifi_network_selection) to transfer requirement to caller`)"
+        errorLine1="        return WIFI_NETWORK_SELECTION_NO_RESTRICTION;"
+        errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="frameworks/opt/net/wifi/libs/WifiTrackerLib/sdk_src/src/com/android/wifitrackerlib/NonSdkApiWrapper.java"
+            line="144"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `isManaged()` is a flagged API and should be inside an `if (flags.managedWifiForMum())` check (or annotate the surrounding method `isManaged` with `@RequiresFlag(flags.managed_wifi_for_mum) to transfer requirement to caller`)"
+        errorLine1="        return mWifiConfig != null &amp;&amp; mWifiConfig.isManaged();"
+        errorLine2="                                      ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="frameworks/opt/net/wifi/libs/WifiTrackerLib/src/com/android/wifitrackerlib/PasspointWifiEntry.java"
+            line="312"
+            column="39"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `isManaged()` is a flagged API and should be inside an `if (flags.managedWifiForMum())` check (or annotate the surrounding method `isManaged` with `@RequiresFlag(flags.managed_wifi_for_mum) to transfer requirement to caller`)"
+        errorLine1="        return config != null &amp;&amp; config.isManaged();"
+        errorLine2="                                 ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="frameworks/opt/net/wifi/libs/WifiTrackerLib/src/com/android/wifitrackerlib/StandardWifiEntry.java"
+            line="1180"
+            column="34"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_NO_RESTRICTION` is a flagged API and should be inside an `if (flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `?` with `@RequiresFlag(flags.policy_streamlining_wifi_network_selection) to transfer requirement to caller`)"
+        errorLine1="    protected int mWifiNetworkSelectionPolicy = WIFI_NETWORK_SELECTION_NO_RESTRICTION;"
+        errorLine2="                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="frameworks/opt/net/wifi/libs/WifiTrackerLib/src/com/android/wifitrackerlib/WifiEntry.java"
+            line="289"
+            column="49"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_MANAGED_ONLY` is a flagged API and should be inside an `if (flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `hasWifiSelectionPolicyEnforced` with `@RequiresFlag(flags.policy_streamlining_wifi_network_selection) to transfer requirement to caller`)"
+        errorLine1="        return mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_ONLY"
+        errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="frameworks/opt/net/wifi/libs/WifiTrackerLib/src/com/android/wifitrackerlib/WifiEntry.java"
+            line="325"
+            column="47"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE` is a flagged API and should be inside an `if (flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `hasWifiSelectionPolicyEnforced` with `@RequiresFlag(flags.policy_streamlining_wifi_network_selection) to transfer requirement to caller`)"
+        errorLine1="                || mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE;"
+        errorLine2="                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="frameworks/opt/net/wifi/libs/WifiTrackerLib/src/com/android/wifitrackerlib/WifiEntry.java"
+            line="326"
+            column="51"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_MANAGED_ONLY` is a flagged API and should be inside an `if (flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `isForceManagedWifiOnly` with `@RequiresFlag(flags.policy_streamlining_wifi_network_selection) to transfer requirement to caller`)"
+        errorLine1="        return mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_ONLY"
+        errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="frameworks/opt/net/wifi/libs/WifiTrackerLib/src/com/android/wifitrackerlib/WifiEntry.java"
+            line="340"
+            column="47"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE` is a flagged API and should be inside an `if (flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `isForceManagedWifiOnly` with `@RequiresFlag(flags.policy_streamlining_wifi_network_selection) to transfer requirement to caller`)"
+        errorLine1="                || (mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE"
+        errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="frameworks/opt/net/wifi/libs/WifiTrackerLib/src/com/android/wifitrackerlib/WifiEntry.java"
+            line="341"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE` is a flagged API and should be inside an `if (flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `canOnlyAutoConnect` with `@RequiresFlag(flags.policy_streamlining_wifi_network_selection) to transfer requirement to caller`)"
+        errorLine1="                &amp;&amp; mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE;"
+        errorLine2="                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="frameworks/opt/net/wifi/libs/WifiTrackerLib/src/com/android/wifitrackerlib/WifiEntry.java"
+            line="979"
+            column="51"/>
+    </issue>
+
 </issues>
