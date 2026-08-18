@@ -827,12 +827,12 @@ public class BaseWifiTracker {
                     // If a connection attempt is in progress, skip the immediate retry.
                     // Issuing another scan while the driver is busy with a connection
                     // causes back-to-back scan failures (REASON_BUSY). The periodic scan
-                    // loop will resume once the connection completes and scan results
-                    // become available via SCAN_RESULTS_AVAILABLE_ACTION.
+                    // loop will resume after SCAN_INTERVAL_MILLIS.
                     WifiInfo wifiInfo = mWifiManager.getConnectionInfo();
                     if (wifiInfo != null && isSupplicantStateConnecting(
                             wifiInfo.getSupplicantState())) {
                         Log.d(mTag, "Skipping scan retry, connection in progress.");
+                        Scanner.this.postDelayed(Scanner.this::scanLoop, mScanIntervalMillis);
                         return;
                     }
                     // First scan failed, start scanning normally anyway.

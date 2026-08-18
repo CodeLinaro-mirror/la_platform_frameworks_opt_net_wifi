@@ -2975,12 +2975,13 @@ public class WifiPickerTrackerTest {
     }
 
     /**
-     * Tests that the BaseWifiTracker.Scanner does NOT fall back to WifiManager.startScan() when
-     * the first WifiScanner scan fails and a connection attempt is in progress. Issuing another
-     * scan while the driver is busy with a connection causes back-to-back scan failures.
-     * The periodic scan loop will resume once the connection completes.
+     * Tests that the BaseWifiTracker.Scanner does NOT fall back to WifiManager.startScan()
+     * immediately when the first WifiScanner scan fails and a connection attempt is in progress.
+     * Issuing another scan while the driver is busy with a connection causes back-to-back scan
+     * failures. The periodic scan loop will resume after SCAN_INTERVAL_MILLIS.
      *
-     * Expected behavior: WifiManager.startScan() is never called.
+     * Expected behavior: WifiManager.startScan() is not called immediately, but is called after
+     * SCAN_INTERVAL_MILLIS.
      */
     @Test
     public void testScanner_wifiScannerFailed_connectionInProgress_scannerSkipsRetry() {
@@ -3004,8 +3005,13 @@ public class WifiPickerTrackerTest {
         mScanListenerCaptor.getValue().onFailure(WifiScanner.REASON_ABORT, "Scan aborted");
         mTestLooper.dispatchAll();
 
-        // Retry via WifiManager.startScan() must be suppressed.
+        // Immediate retry via WifiManager.startScan() must be suppressed.
         verify(mMockWifiManager, never()).startScan();
+
+        // But periodic scan loop must resume after SCAN_INTERVAL_MILLIS.
+        mTestLooper.moveTimeForward(SCAN_INTERVAL_MILLIS);
+        mTestLooper.dispatchAll();
+        verify(mMockWifiManager).startScan();
     }
 
     /**
