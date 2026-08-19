@@ -2628,6 +2628,70 @@ public class StandardWifiEntryTest {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_AAPM_FEATURE_DISABLE_INSECURE_WIFI_AUTOJOIN_V2)
+    public void testSetAutoJoinEnabled_flagDisabled_insecureNetwork_callsAllowAutojoin() {
+        StandardWifiEntry entry =
+                getSavedStandardWifiEntry(WifiConfiguration.SECURITY_TYPE_OPEN);
+        int netId = entry.getWifiConfiguration().networkId;
+
+        entry.setAutoJoinEnabled(true);
+        verify(mMockWifiManager).allowAutojoin(netId, true);
+
+        entry.setAutoJoinEnabled(false);
+        verify(mMockWifiManager).allowAutojoin(netId, false);
+        verify(mMockWifiManager, never()).save(any(), any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_AAPM_FEATURE_DISABLE_INSECURE_WIFI_AUTOJOIN_V2)
+    public void
+            testSetAutoJoinEnabled_flagEnabled_insecureNetwork_uncheckingClearsOverrideAndSaves() {
+        StandardWifiEntry entry =
+                getSavedStandardWifiEntry(WifiConfiguration.SECURITY_TYPE_OPEN);
+        WifiConfiguration config = entry.getWifiConfiguration();
+        config.allowAutojoin = true;
+        config.setAutoJoinInAdvancedProtectionModeEnabled(true);
+        when(mMockWifiManager.getPrivilegedConfiguredNetworks())
+                .thenReturn(Collections.singletonList(config));
+
+        entry.setAutoJoinEnabled(false);
+
+        verify(mMockWifiManager).allowAutojoin(config.networkId, false);
+        ArgumentCaptor<WifiConfiguration> configCaptor =
+                ArgumentCaptor.forClass(WifiConfiguration.class);
+        verify(mMockWifiManager).save(configCaptor.capture(), any());
+        assertThat(configCaptor.getValue().isAutoJoinInAdvancedProtectionModeEnabled()).isFalse();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_AAPM_FEATURE_DISABLE_INSECURE_WIFI_AUTOJOIN_V2)
+    public void
+            testSetAutoJoinEnabled_flagEnabled_secureNetwork_uncheckingCallsAllowAutojoin() {
+        StandardWifiEntry entry =
+                getSavedStandardWifiEntry(WifiConfiguration.SECURITY_TYPE_PSK);
+        int netId = entry.getWifiConfiguration().networkId;
+
+        entry.setAutoJoinEnabled(false);
+
+        verify(mMockWifiManager).allowAutojoin(netId, false);
+        verify(mMockWifiManager, never()).save(any(), any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_AAPM_FEATURE_DISABLE_INSECURE_WIFI_AUTOJOIN_V2)
+    public void
+            testSetAutoJoinEnabled_flagEnabled_insecureNetwork_checkingCallsAllowAutojoin() {
+        StandardWifiEntry entry =
+                getSavedStandardWifiEntry(WifiConfiguration.SECURITY_TYPE_OPEN);
+        int netId = entry.getWifiConfiguration().networkId;
+
+        entry.setAutoJoinEnabled(true);
+
+        verify(mMockWifiManager).allowAutojoin(netId, true);
+        verify(mMockWifiManager, never()).save(any(), any());
+    }
+
+    @Test
     public void testUpdateConfig_privateAndSharedConfigs_prefersPrivateWhenDisconnected() {
         WifiConfiguration sharedConfig = new WifiConfiguration();
         sharedConfig.SSID = "\"ssid\"";
