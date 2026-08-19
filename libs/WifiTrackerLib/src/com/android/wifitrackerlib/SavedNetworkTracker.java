@@ -238,7 +238,7 @@ public class SavedNetworkTracker extends BaseWifiTracker {
         // Update configs and scans
         updateStandardWifiEntryConfigs(mWifiManager.getConfiguredNetworks());
         updatePasspointWifiEntryConfigs(mWifiManager.getPasspointConfigurations());
-        conditionallyUpdateScanResults(true /* pollScans */, true /* timeoutScans */);
+        conditionallyUpdateScanResults();
 
         // Trigger callbacks manually now to avoid waiting until the first calls to update state.
         // Clear any stale connection info in case we missed any NetworkCallback.onLost() while in
@@ -271,7 +271,7 @@ public class SavedNetworkTracker extends BaseWifiTracker {
     @WorkerThread
     @Override
     protected void handleWifiStateChangedAction() {
-        conditionallyUpdateScanResults(true /* pollScans */, true /* timeoutScans */);
+        conditionallyUpdateScanResults();
         updateWifiEntries();
     }
 
@@ -279,9 +279,7 @@ public class SavedNetworkTracker extends BaseWifiTracker {
     @Override
     protected void handleScanResultsAvailableAction(@Nullable Intent intent) {
         checkNotNull(intent, "Intent cannot be null!");
-        boolean scanSucceeded = intent.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, true);
-        conditionallyUpdateScanResults(
-                scanSucceeded /* pollScans */, scanSucceeded /* timeoutScans */);
+        conditionallyUpdateScanResults();
         updateWifiEntries();
     }
 
@@ -291,6 +289,7 @@ public class SavedNetworkTracker extends BaseWifiTracker {
         checkNotNull(intent, "Intent cannot be null!");
         updateStandardWifiEntryConfigs(mWifiManager.getConfiguredNetworks());
         updatePasspointWifiEntryConfigs(mWifiManager.getPasspointConfigurations());
+        conditionallyUpdateScanResults();
         updateWifiEntries();
     }
 
@@ -429,19 +428,16 @@ public class SavedNetworkTracker extends BaseWifiTracker {
 
     /**
      * Conditionally updates the WifiEntry scan results based on the current wifi state and
-     * whether the last scan succeeded or not.
+     * scan results in ScanResultUpdater.
      */
     @WorkerThread
-    private void conditionallyUpdateScanResults(boolean pollScans, boolean timeoutScans) {
+    private void conditionallyUpdateScanResults() {
         if (mWifiManager.getWifiState() == WifiManager.WIFI_STATE_DISABLED) {
             updateStandardWifiEntryScans(Collections.emptyList());
             updatePasspointWifiEntryScans(Collections.emptyList());
             return;
         }
 
-        final List<ScanResult> newScanResults = pollScans ? mWifiManager.getScanResults()
-                : Collections.emptyList();
-        mScanResultUpdater.onScanResultsAvailable(newScanResults, timeoutScans);
         List<ScanResult> currentScans = mScanResultUpdater.getScanResults();
         updateStandardWifiEntryScans(currentScans);
         updatePasspointWifiEntryScans(currentScans);

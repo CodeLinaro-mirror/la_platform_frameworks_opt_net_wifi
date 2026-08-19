@@ -21,54 +21,80 @@ import android.util.ArrayMap;
 import android.util.Pair;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
-import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Utility class to keep a running list of scan results merged by SSID+BSSID pair.
+ * In-memory cache to keep a running list of scan results merged by SSID+BSSID pair.
  *
  * Thread-safe.
  */
 public class ScanResultUpdater {
-    private static final long MAX_SCAN_AGE_FOR_FAILED_SCAN_MS = 5 * 60 * 1000;
+    private static final long DEFAULT_SCAN_INTERVAL_MILLIS = 10_000;
 
-    private Map<Pair<String, String>, ScanResult> mScanResultsBySsidAndBssid = new ArrayMap<>();
-    private final long mMaxScanAgeMillis;
+    /** Container tracking a ScanResult and the generation count when it was last seen. */
+    private static class ScanResultEntry {
+        final ScanResult mScanResult;
+        int mLastSeenScanGeneration;
+
+        ScanResultEntry(@NonNull ScanResult scanResult, int scanGeneration) {
+            mScanResult = scanResult;
+            mLastSeenScanGeneration = scanGeneration;
+        }
+    }
+
+    private final Map<Pair<String, String>, ScanResultEntry> mScanResultsBySsidAndBssid =
+            new ArrayMap<>();
+    private final int mMaxScanGenerations;
+    private int mCurrentScanGeneration = 0;
     private final Object mLock = new Object();
-    private final Clock mClock;
 
     /**
-     * Creates a ScanResultUpdater with a max scan age in milliseconds. Scans older than this limit
-     * will be pruned upon update/retrieval to keep the size of the scan list down.
+     * Creates a ScanResultUpdater with a max scan age in milliseconds.
      */
-    public ScanResultUpdater(Clock clock, long maxScanAgeMillis) {
-        mMaxScanAgeMillis = maxScanAgeMillis;
-        mClock = clock;
+    public ScanResultUpdater(long maxScanAgeMillis) {
+        this(maxScanAgeMillis, DEFAULT_SCAN_INTERVAL_MILLIS);
     }
 
     /**
-     * Updates the latest scan results, replacing older scans of the same SSID+BSSID pair and
-     * removing any scan that is older than the max scan age.
-     * Note: To prevent the scan result list from clearing out in the case of temporary consecutive
-     * failed scans, avoid clearing old scans upon scan failure as long as they're not older than
-     * MAX_SCAN_AGE_FOR_FAILED_SCAN_MS.
+     * Creates a ScanResultUpdater with a max scan age and scan interval in milliseconds.
+     * The number of scan generations to keep is computed from the ratio of maxScanAgeMillis to
+     * scanIntervalMillis.
      */
-    public void onScanResultsAvailable(
-            @NonNull List<ScanResult> newResults, boolean timeoutScans) {
+    public ScanResultUpdater(long maxScanAgeMillis, long scanIntervalMillis) {
+        mMaxScanGenerations = Math.max(1,
+                (int) Math.ceil((double) maxScanAgeMillis / Math.max(1, scanIntervalMillis)));
+    }
+
+    /**
+     * Updates the scan result cache with newly available scan results from a successful scan.
+     * The scan generation is advanced and entries not seen in the last N generations are evicted.
+     * An empty list indicates a successful scan where 0 access points were found.
+     */
+    public void update(@Nullable List<ScanResult> newResults) {
+        if (newResults == null) {
+            newResults = Collections.emptyList();
+        }
         synchronized (mLock) {
+            mCurrentScanGeneration++;
             for (ScanResult result : newResults) {
-                final Pair<String, String> key = new Pair(result.SSID, result.BSSID);
-                ScanResult prevResult = mScanResultsBySsidAndBssid.get(key);
-                if (prevResult == null || (prevResult.timestamp < result.timestamp)) {
-                    mScanResultsBySsidAndBssid.put(key, result);
+                final Pair<String, String> key = new Pair<>(result.SSID, result.BSSID);
+                ScanResultEntry prevEntry = mScanResultsBySsidAndBssid.get(key);
+                if (prevEntry == null || (prevEntry.mScanResult.timestamp < result.timestamp)) {
+                    mScanResultsBySsidAndBssid.put(key,
+                            new ScanResultEntry(result, mCurrentScanGeneration));
+                } else {
+                    prevEntry.mLastSeenScanGeneration = mCurrentScanGeneration;
                 }
             }
-            long maxScanAge = timeoutScans ? mMaxScanAgeMillis : MAX_SCAN_AGE_FOR_FAILED_SCAN_MS;
-            mScanResultsBySsidAndBssid.entrySet().removeIf((entry) ->
-                    mClock.millis() - entry.getValue().timestamp / 1000 > maxScanAge);
+            // Evict entries not seen in the last N scan generations
+            mScanResultsBySsidAndBssid.entrySet().removeIf(entry ->
+                    mCurrentScanGeneration - entry.getValue().mLastSeenScanGeneration
+                            >= mMaxScanGenerations);
         }
     }
 
@@ -76,9 +102,13 @@ public class ScanResultUpdater {
      * Returns the current up-to-date scan results merged by SSID+BSSID pair.
      */
     @NonNull
-    public List<ScanResult> getScanResults() throws IllegalArgumentException {
+    public List<ScanResult> getScanResults() {
         synchronized (mLock) {
-            return new ArrayList<>(mScanResultsBySsidAndBssid.values());
+            List<ScanResult> results = new ArrayList<>(mScanResultsBySsidAndBssid.size());
+            for (ScanResultEntry entry : mScanResultsBySsidAndBssid.values()) {
+                results.add(entry.mScanResult);
+            }
+            return results;
         }
     }
 }

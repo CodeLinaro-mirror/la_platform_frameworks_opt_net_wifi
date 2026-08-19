@@ -29,7 +29,6 @@ import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
-import android.net.wifi.ScanResult;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiManager;
 import android.os.Handler;
@@ -114,16 +113,14 @@ public class StandardNetworkDetailsTracker extends NetworkDetailsTracker {
     @WorkerThread
     @Override
     protected void handleWifiStateChangedAction() {
-        conditionallyUpdateScanResults(true /* pollScans */, false /* timeoutScans */);
+        conditionallyUpdateScanResults();
     }
 
     @WorkerThread
     @Override
     protected void handleScanResultsAvailableAction(@NonNull Intent intent) {
         checkNotNull(intent, "Intent cannot be null!");
-        boolean scanSucceeded = intent.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, true);
-        conditionallyUpdateScanResults(
-                scanSucceeded /* pollScans */, scanSucceeded /* timeoutScans */);
+        conditionallyUpdateScanResults();
     }
 
     @WorkerThread
@@ -135,7 +132,7 @@ public class StandardNetworkDetailsTracker extends NetworkDetailsTracker {
 
     @WorkerThread
     private void updateStartInfo() {
-        conditionallyUpdateScanResults(true /* pollScans */, false /* timeoutScans */);
+        conditionallyUpdateScanResults();
         conditionallyUpdateConfig();
         handleDefaultSubscriptionChanged(SubscriptionManager.getDefaultDataSubscriptionId());
         // Clear any stale connection info in case we missed any NetworkCallback.onLost() while in
@@ -167,18 +164,16 @@ public class StandardNetworkDetailsTracker extends NetworkDetailsTracker {
     }
 
     /**
-     * Updates the tracked entry's scan results up to the max scan age (or more, if the last scan
-     * was unsuccessful). If Wifi is disabled, the tracked entry's level will be cleared.
+     * Conditionally updates the tracked entry's scan results based on the current wifi state and
+     * scan results in ScanResultUpdater. If Wifi is disabled, the tracked entry's level will be
+     * cleared.
      */
-    private void conditionallyUpdateScanResults(boolean pollScans, boolean timeoutScans) {
+    private void conditionallyUpdateScanResults() {
         if (mWifiManager.getWifiState() == WifiManager.WIFI_STATE_DISABLED) {
             mChosenEntry.updateScanResultInfo(Collections.emptyList());
             return;
         }
 
-        final List<ScanResult> newScanResults = pollScans ? mWifiManager.getScanResults()
-                : Collections.emptyList();
-        mScanResultUpdater.onScanResultsAvailable(newScanResults, timeoutScans);
         mChosenEntry.updateScanResultInfo(mScanResultUpdater.getScanResults().stream()
                 .filter(scan -> new ScanResultKey(scan).equals(mKey.getScanResultKey()))
                 .collect(toList()));

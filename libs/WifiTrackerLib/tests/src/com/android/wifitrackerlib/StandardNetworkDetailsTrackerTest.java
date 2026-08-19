@@ -220,10 +220,17 @@ public class StandardNetworkDetailsTrackerTest {
 
         assertThat(wifiEntry.getLevel()).isNotEqualTo(WIFI_LEVEL_UNREACHABLE);
 
-        // Scan returned with no scans, old scans timed out. Level should be WIFI_LEVEL_UNREACHABLE.
+        // Scan returned with no scans. After 1 missed scan, entry is still reachable.
         when(mMockWifiManager.getScanResults()).thenReturn(Collections.emptyList());
-        when(mMockClock.millis()).thenReturn(START_MILLIS + MAX_SCAN_AGE_MILLIS + 1);
 
+        mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
+                new Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
+                        .putExtra(WifiManager.EXTRA_RESULTS_UPDATED, true));
+
+        assertThat(wifiEntry.getLevel()).isNotEqualTo(WIFI_LEVEL_UNREACHABLE);
+
+        // After max scan generations (2 scans), old scans are evicted. Level should be
+        // WIFI_LEVEL_UNREACHABLE.
         mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
                 new Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
                         .putExtra(WifiManager.EXTRA_RESULTS_UPDATED, true));

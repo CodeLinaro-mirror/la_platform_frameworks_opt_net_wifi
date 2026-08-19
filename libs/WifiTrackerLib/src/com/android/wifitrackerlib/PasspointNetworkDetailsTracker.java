@@ -138,16 +138,14 @@ public class PasspointNetworkDetailsTracker extends NetworkDetailsTracker {
     @WorkerThread
     @Override
     protected void handleWifiStateChangedAction() {
-        conditionallyUpdateScanResults(true /* pollScans */, false /* timeoutScans */);
+        conditionallyUpdateScanResults();
     }
 
     @WorkerThread
     @Override
     protected void handleScanResultsAvailableAction(@NonNull Intent intent) {
         checkNotNull(intent, "Intent cannot be null!");
-        boolean scanSucceeded = intent.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, true);
-        conditionallyUpdateScanResults(
-                scanSucceeded /* pollScans */, scanSucceeded /* timeoutScans */);
+        conditionallyUpdateScanResults();
     }
 
     @WorkerThread
@@ -159,7 +157,7 @@ public class PasspointNetworkDetailsTracker extends NetworkDetailsTracker {
 
     @WorkerThread
     private void updateStartInfo() {
-        conditionallyUpdateScanResults(true /* pollScans */, false /* timeoutScans */);
+        conditionallyUpdateScanResults();
         conditionallyUpdateConfig();
         // Clear any stale connection info in case we missed any NetworkCallback.onLost() while in
         // the stopped state, but don't notify the listener to avoid flicker from disconnected ->
@@ -247,10 +245,11 @@ public class PasspointNetworkDetailsTracker extends NetworkDetailsTracker {
     }
 
     /**
-     * Updates the tracked entry's scan results up to the max scan age (or more, if the last scan
-     * was unsuccessful). If Wifi is disabled, the tracked entry's level will be cleared.
+     * Conditionally updates the tracked entry's scan results based on the current wifi state and
+     * scan results in ScanResultUpdater. If Wifi is disabled, the tracked entry's level will be
+     * cleared.
      */
-    private void conditionallyUpdateScanResults(boolean pollScans, boolean timeoutScans) {
+    private void conditionallyUpdateScanResults() {
         if (mWifiManager.getWifiState() == WifiManager.WIFI_STATE_DISABLED) {
             mChosenEntry.updateScanResultInfo(mCurrentWifiConfig,
                     null /* homeScanResults */,
@@ -258,9 +257,6 @@ public class PasspointNetworkDetailsTracker extends NetworkDetailsTracker {
             return;
         }
 
-        final List<ScanResult> newScanResults = pollScans ? mWifiManager.getScanResults()
-                : Collections.emptyList();
-        mScanResultUpdater.onScanResultsAvailable(newScanResults, timeoutScans);
         List<ScanResult> currentScans = mScanResultUpdater.getScanResults();
         updatePasspointWifiEntryScans(currentScans);
         updateOsuWifiEntryScans(currentScans);
