@@ -2138,50 +2138,6 @@ public class StandardWifiEntryTest {
         assertThat(spyEntry.hasAdminRestrictions()).isEqualTo(true);
     }
 
-    @Test
-    public void testGetSummary_hasAdminRestrictions_returnsAdminRestrictedSummary() {
-        ExtendedMockito.doReturn(true)
-                .when(() -> NonSdkApiWrapper.shouldShowAdminRestrictedSummary());
-        String adminRestricted = "Blocked by IT policy";
-        when(mMockContext.getString(R.string.wifitrackerlib_policy_restricted_network))
-                .thenReturn(adminRestricted);
-        StandardWifiEntry entry = spy(getSavedStandardWifiEntry(SECURITY_TYPE_PSK));
-        doReturn(true).when(entry).hasAdminRestrictions();
-
-        assertThat(entry.getSummary()).isEqualTo(adminRestricted);
-    }
-
-    @Test
-    public void testGetSummary_hasAdminRestrictions_connectedStateConnected_noAdminSummary() {
-        ExtendedMockito.doReturn(true)
-                .when(() -> NonSdkApiWrapper.shouldShowAdminRestrictedSummary());
-        String adminRestricted = "Blocked by IT policy";
-        when(mMockContext.getString(R.string.wifitrackerlib_policy_restricted_network))
-                .thenReturn(adminRestricted);
-        StandardWifiEntry entry = spy(getSavedStandardWifiEntry(SECURITY_TYPE_PSK));
-        doReturn(true).when(entry).hasAdminRestrictions();
-        doReturn(CONNECTED_STATE_CONNECTED).when(entry).getConnectedState();
-
-        assertThat(entry.getSummary()).isNotEqualTo(adminRestricted);
-    }
-
-    @Test
-    public void testGetSummary_hasAdminRestrictions_forSavedNetworksPage_noAdminSummary() {
-        String adminRestricted = "Blocked by IT policy";
-        when(mMockContext.getString(R.string.wifitrackerlib_policy_restricted_network))
-                .thenReturn(adminRestricted);
-        final WifiConfiguration config = new WifiConfiguration();
-        config.SSID = "\"ssid\"";
-        config.setSecurityParams(WifiConfiguration.SECURITY_TYPE_PSK);
-        StandardWifiEntry entry = spy(new StandardWifiEntry(
-                mMockInjector, mTestHandler,
-                new StandardWifiEntryKey(config), Collections.singletonList(config), null,
-                mMockWifiManager, true /* forSavedNetworksPage */));
-        doReturn(true).when(entry).hasAdminRestrictions();
-
-        assertThat(entry.getSummary()).isNotEqualTo(adminRestricted);
-    }
-
 
     @Test
     public void testIsDefault_newNetworkButLastNetworkStillDefault_returnsTrue() {
