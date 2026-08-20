@@ -661,6 +661,20 @@ public class StandardWifiEntry extends WifiEntry {
         }
 
         mWifiManager.allowAutojoin(mTargetWifiConfig.networkId, enabled);
+
+        if (Flags.aapmFeatureDisableInsecureWifiAutojoinV2()
+                && !enabled
+                && hasInsecureSecurityType()) {
+            refreshTargetWifiConfig();
+            mTargetWifiConfig.setAutoJoinInAdvancedProtectionModeEnabled(false);
+            mWifiManager.save(mTargetWifiConfig, null /* listener */);
+        }
+    }
+
+    private boolean hasInsecureSecurityType() {
+        return mTargetSecurityTypes.contains(SECURITY_TYPE_OPEN)
+                || mTargetSecurityTypes.contains(SECURITY_TYPE_OWE)
+                || mTargetSecurityTypes.contains(SECURITY_TYPE_WEP);
     }
 
     @Override
