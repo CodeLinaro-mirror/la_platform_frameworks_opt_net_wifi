@@ -2168,50 +2168,6 @@ public class StandardWifiEntryTest {
         assertThat(spyEntry.hasAdminRestrictions()).isEqualTo(true);
     }
 
-    @Test
-    public void testGetSummary_hasAdminRestrictions_returnsAdminRestrictedSummary() {
-        ExtendedMockito.doReturn(true)
-                .when(() -> NonSdkApiWrapper.shouldShowAdminRestrictedSummary());
-        String adminRestricted = "Blocked by IT policy";
-        when(mMockContext.getString(R.string.wifitrackerlib_policy_restricted_network))
-                .thenReturn(adminRestricted);
-        StandardWifiEntry entry = spy(getSavedStandardWifiEntry(SECURITY_TYPE_PSK));
-        doReturn(true).when(entry).hasAdminRestrictions();
-
-        assertThat(entry.getSummary()).isEqualTo(adminRestricted);
-    }
-
-    @Test
-    public void testGetSummary_hasAdminRestrictions_connectedStateConnected_noAdminSummary() {
-        ExtendedMockito.doReturn(true)
-                .when(() -> NonSdkApiWrapper.shouldShowAdminRestrictedSummary());
-        String adminRestricted = "Blocked by IT policy";
-        when(mMockContext.getString(R.string.wifitrackerlib_policy_restricted_network))
-                .thenReturn(adminRestricted);
-        StandardWifiEntry entry = spy(getSavedStandardWifiEntry(SECURITY_TYPE_PSK));
-        doReturn(true).when(entry).hasAdminRestrictions();
-        doReturn(CONNECTED_STATE_CONNECTED).when(entry).getConnectedState();
-
-        assertThat(entry.getSummary()).isNotEqualTo(adminRestricted);
-    }
-
-    @Test
-    public void testGetSummary_hasAdminRestrictions_forSavedNetworksPage_noAdminSummary() {
-        String adminRestricted = "Blocked by IT policy";
-        when(mMockContext.getString(R.string.wifitrackerlib_policy_restricted_network))
-                .thenReturn(adminRestricted);
-        final WifiConfiguration config = new WifiConfiguration();
-        config.SSID = "\"ssid\"";
-        config.setSecurityParams(WifiConfiguration.SECURITY_TYPE_PSK);
-        StandardWifiEntry entry = spy(new StandardWifiEntry(
-                mMockInjector, mTestHandler,
-                new StandardWifiEntryKey(config), Collections.singletonList(config), null,
-                mMockWifiManager, true /* forSavedNetworksPage */));
-        doReturn(true).when(entry).hasAdminRestrictions();
-
-        assertThat(entry.getSummary()).isNotEqualTo(adminRestricted);
-    }
-
 
     @Test
     public void testIsDefault_newNetworkButLastNetworkStillDefault_returnsTrue() {
@@ -2873,65 +2829,6 @@ public class StandardWifiEntryTest {
                 false /* forSavedNetworksPage */);
 
         assertThat(entry.hasWifiSelectionPolicyEnforced()).isFalse();
-    }
-
-    @Test
-    public void testCanOnlyAutoConnect_unmanaged_policyManagedWhenAvailable_returnsTrue() {
-        assumeTrue(BuildCompat.isAtLeastT());
-        ExtendedMockito.doReturn(true).when(() -> NonSdkApiWrapper.isManagedWifiForMumEnabled());
-        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
-                .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
-        WifiConfiguration config = new WifiConfiguration();
-        config.SSID = "\"ssid\"";
-        config.setSecurityParams(WifiConfiguration.SECURITY_TYPE_PSK);
-        setWifiConfigurationManaged(config, false); // unmanaged
-
-        StandardWifiEntry entry = new StandardWifiEntry(mMockInjector, mTestHandler,
-                ssidAndSecurityTypeToStandardWifiEntryKey("ssid", SECURITY_TYPE_PSK),
-                Collections.singletonList(config), null, mMockWifiManager,
-                false /* forSavedNetworksPage */);
-        entry.setHasManagedWifiAvailable(false);
-
-        assertThat(entry.canOnlyAutoConnect()).isTrue();
-    }
-
-    @Test
-    public void testCanOnlyAutoConnect_unmanaged_policyManagedWhenAvailable_available() {
-        assumeTrue(BuildCompat.isAtLeastT());
-        ExtendedMockito.doReturn(true).when(() -> NonSdkApiWrapper.isManagedWifiForMumEnabled());
-        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
-                .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
-        WifiConfiguration config = new WifiConfiguration();
-        config.SSID = "\"ssid\"";
-        config.setSecurityParams(WifiConfiguration.SECURITY_TYPE_PSK);
-        setWifiConfigurationManaged(config, false); // unmanaged
-
-        StandardWifiEntry entry = new StandardWifiEntry(mMockInjector, mTestHandler,
-                ssidAndSecurityTypeToStandardWifiEntryKey("ssid", SECURITY_TYPE_PSK),
-                Collections.singletonList(config), null, mMockWifiManager,
-                false /* forSavedNetworksPage */);
-        entry.setHasManagedWifiAvailable(true);
-
-        assertThat(entry.canOnlyAutoConnect()).isFalse();
-    }
-
-    @Test
-    public void testCanOnlyAutoConnect_managed_policyManagedWhenAvailable_returnsFalse() {
-        assumeTrue(BuildCompat.isAtLeastT());
-        ExtendedMockito.doReturn(true).when(() -> NonSdkApiWrapper.isManagedWifiForMumEnabled());
-        ExtendedMockito.doReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE)
-                .when(() -> NonSdkApiWrapper.getWifiNetworkSelectionPolicy(any()));
-        WifiConfiguration config = new WifiConfiguration();
-        config.SSID = "\"ssid\"";
-        config.setSecurityParams(WifiConfiguration.SECURITY_TYPE_PSK);
-        setWifiConfigurationManaged(config, true); // managed
-
-        StandardWifiEntry entry = new StandardWifiEntry(mMockInjector, mTestHandler,
-                ssidAndSecurityTypeToStandardWifiEntryKey("ssid", SECURITY_TYPE_PSK),
-                Collections.singletonList(config), null, mMockWifiManager,
-                false /* forSavedNetworksPage */);
-
-        assertThat(entry.canOnlyAutoConnect()).isFalse();
     }
 
     private void setWifiConfigurationManaged(WifiConfiguration config, boolean isManaged) {

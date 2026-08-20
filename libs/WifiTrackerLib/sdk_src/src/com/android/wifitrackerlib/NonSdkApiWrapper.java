@@ -143,11 +143,4 @@ public class NonSdkApiWrapper {
     public static int getWifiNetworkSelectionPolicy(@Nullable DevicePolicyManager dpm) {
         return WIFI_NETWORK_SELECTION_NO_RESTRICTION;
     }
-
-    /**
-     * Whether to show admin restricted summary for an admin restricted Wi-Fi entry.
-     */
-    public static boolean shouldShowAdminRestrictedSummary() {
-        return false;
-    }
 }

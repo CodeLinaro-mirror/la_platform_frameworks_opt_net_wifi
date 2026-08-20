@@ -110,9 +110,7 @@ class OsuWifiEntry extends WifiEntry {
     @Override
     public synchronized String getSummary(boolean concise) {
         if (hasAdminRestrictions()) {
-            return NonSdkApiWrapper.shouldShowAdminRestrictedSummary()
-                    ? mContext.getString(R.string.wifitrackerlib_policy_restricted_network)
-                    : mContext.getString(R.string.wifitrackerlib_admin_restricted_network);
+            return mContext.getString(R.string.wifitrackerlib_admin_restricted_network);
         }
 
         // TODO(b/70983952): Add verbose summary
@@ -146,20 +144,6 @@ class OsuWifiEntry extends WifiEntry {
         }
         return mScanResultLevel != WIFI_LEVEL_UNREACHABLE
                 && getConnectedState() == CONNECTED_STATE_DISCONNECTED;
-    }
-
-    /**
-     * Overrides canOnlyAutoConnect to always return false.
-     *
-     * <p>OsuWifiEntry represents an interactive Online Sign-Up onboarding flow for Passpoint
-     * profiles, rather than an active access network for immediate internet connectivity. Because
-     * users must manually tap this entry to initiate sign-up and provision their provider profile,
-     * it cannot automatically connect and should never be restricted to "automatic connections
-     * only" by enterprise Wi-Fi network selection policies.
-     */
-    @Override
-    public boolean canOnlyAutoConnect() {
-        return false;
     }
 
     @Override

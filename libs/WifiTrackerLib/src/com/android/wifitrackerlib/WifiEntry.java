@@ -972,14 +972,6 @@ public class WifiEntry {
     }
 
     /**
-     * Returns true if this entry can only connect automatically based on IT admin policies.
-     */
-    public synchronized boolean canOnlyAutoConnect() {
-        return !mHasManagedWifiAvailable && !isManaged()
-                && mWifiNetworkSelectionPolicy == WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE;
-    }
-
-    /**
      * Returns true if this network is owned by the current user.
      */
     public boolean isOwnedByCurrentUser() {

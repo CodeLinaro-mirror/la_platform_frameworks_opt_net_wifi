@@ -193,13 +193,6 @@ public class StandardWifiEntry extends WifiEntry {
 
     @Override
     public synchronized String getSummary(boolean concise) {
-        if (!mForSavedNetworksPage
-                && NonSdkApiWrapper.shouldShowAdminRestrictedSummary()
-                && hasAdminRestrictions()
-                && getConnectedState() == CONNECTED_STATE_DISCONNECTED) {
-            return mContext.getString(R.string.wifitrackerlib_policy_restricted_network);
-        }
-
         StringJoiner sj = new StringJoiner(mContext.getString(
                 R.string.wifitrackerlib_summary_separator));
 
