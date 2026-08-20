@@ -146,20 +146,6 @@ class OsuWifiEntry extends WifiEntry {
                 && getConnectedState() == CONNECTED_STATE_DISCONNECTED;
     }
 
-    /**
-     * Overrides canOnlyAutoConnect to always return false.
-     *
-     * <p>OsuWifiEntry represents an interactive Online Sign-Up onboarding flow for Passpoint
-     * profiles, rather than an active access network for immediate internet connectivity. Because
-     * users must manually tap this entry to initiate sign-up and provision their provider profile,
-     * it cannot automatically connect and should never be restricted to "automatic connections
-     * only" by enterprise Wi-Fi network selection policies.
-     */
-    @Override
-    public boolean canOnlyAutoConnect() {
-        return false;
-    }
-
     @Override
     public synchronized void connect(@Nullable ConnectCallback callback) {
         mConnectCallback = callback;
