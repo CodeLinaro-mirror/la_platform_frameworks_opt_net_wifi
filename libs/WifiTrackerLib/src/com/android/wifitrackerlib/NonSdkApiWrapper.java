@@ -194,14 +194,4 @@ public class NonSdkApiWrapper {
         }
         return Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
     }
-
-    /**
-     * Whether to show admin restricted summary for an admin restricted Wi-Fi entry.
-     */
-    public static boolean shouldShowAdminRestrictedSummary() {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN
-                && managedWifiForMum()
-                && policyStreamlining()
-                && policyStreamliningWifiNetworkSelection();
-    }
 }

@@ -30,13 +30,11 @@ import android.net.wifi.hotspot2.OsuProvider;
 import android.os.Handler;
 import android.os.UserManager;
 import android.os.test.TestLooper;
-import android.platform.test.flag.junit.SetFlagsRule;
 
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -44,8 +42,6 @@ import org.mockito.MockitoSession;
 import org.mockito.quality.Strictness;
 
 public class OsuWifiEntryTest {
-    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
-
     private MockitoSession mSession;
     @Mock private WifiTrackerInjector mMockInjector;
     @Mock private Context mMockContext;
@@ -92,34 +88,6 @@ public class OsuWifiEntryTest {
         entry.setAlreadyProvisioned(false);
 
         assertThat(entry.hasAdminRestrictions()).isTrue();
-    }
-
-    @Test
-    public void testGetSummary_hasAdminRestrictions_returnsAdminRestrictedSummary() {
-        ExtendedMockito.doReturn(true)
-                        .when(() -> NonSdkApiWrapper.shouldShowAdminRestrictedSummary());
-        String adminRestricted = "Blocked by IT policy";
-        when(mMockContext.getString(R.string.wifitrackerlib_policy_restricted_network))
-                .thenReturn(adminRestricted);
-        OsuWifiEntry entry = ExtendedMockito.spy(new OsuWifiEntry(mMockInjector, mTestHandler,
-                mMockOsuProvider, mMockWifiManager, false /* forSavedNetworksPage */));
-        ExtendedMockito.doReturn(true).when(entry).hasAdminRestrictions();
-
-        assertThat(entry.getSummary()).isEqualTo(adminRestricted);
-    }
-
-    @Test
-    public void testGetSummary_hasAdminRestrictions_flagDisabled_returnsAdminRestrictedSummary() {
-        ExtendedMockito.doReturn(false)
-                        .when(() -> NonSdkApiWrapper.shouldShowAdminRestrictedSummary());
-        String adminRestricted = "Not allowed by your organization";
-        when(mMockContext.getString(R.string.wifitrackerlib_admin_restricted_network))
-                .thenReturn(adminRestricted);
-        OsuWifiEntry entry = ExtendedMockito.spy(new OsuWifiEntry(mMockInjector, mTestHandler,
-                mMockOsuProvider, mMockWifiManager, false /* forSavedNetworksPage */));
-        ExtendedMockito.doReturn(true).when(entry).hasAdminRestrictions();
-
-        assertThat(entry.getSummary()).isEqualTo(adminRestricted);
     }
 
     @Test

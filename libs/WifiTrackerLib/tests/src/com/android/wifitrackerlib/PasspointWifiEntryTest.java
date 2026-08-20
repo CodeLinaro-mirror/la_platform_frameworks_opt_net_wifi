@@ -17,13 +17,11 @@
 package com.android.wifitrackerlib;
 
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.verify;
-import static com.android.wifitrackerlib.WifiEntry.CONNECTED_STATE_CONNECTED;
 
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -45,7 +43,6 @@ import android.net.wifi.hotspot2.pps.Credential;
 import android.net.wifi.hotspot2.pps.HomeSp;
 import android.os.Handler;
 import android.os.test.TestLooper;
-import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.core.os.BuildCompat;
 
@@ -53,7 +50,6 @@ import com.android.dx.mockito.inline.extended.ExtendedMockito;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -63,8 +59,6 @@ import org.mockito.MockitoSession;
 import java.util.Arrays;
 
 public class PasspointWifiEntryTest {
-    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
-
     private static final int SECURITY_TYPE_PASSPOINT_R1_R2 = 11;
     private MockitoSession mSession;
     @Mock private WifiTrackerInjector mMockInjector;
@@ -498,47 +492,6 @@ public class PasspointWifiEntryTest {
         entry.setHasManagedWifiAvailable(false);
 
         assertThat(entry.hasAdminRestrictions()).isFalse();
-    }
-
-    @Test
-    public void testGetSummary_hasAdminRestrictions_returnsAdminRestrictedSummary() {
-        ExtendedMockito.doReturn(true)
-                        .when(() -> NonSdkApiWrapper.shouldShowAdminRestrictedSummary());
-        String adminRestricted = "Blocked by IT policy";
-        when(mMockContext.getString(R.string.wifitrackerlib_policy_restricted_network))
-                .thenReturn(adminRestricted);
-        PasspointWifiEntry entry = spy(new PasspointWifiEntry(mMockInjector, mTestHandler,
-                getPasspointConfiguration(), mMockWifiManager, false /* forSavedNetworksPage */));
-        doReturn(true).when(entry).hasAdminRestrictions();
-
-        assertThat(entry.getSummary()).isEqualTo(adminRestricted);
-    }
-
-    @Test
-    public void testGetSummary_hasAdminRestrictions_connectedStateConnected_noAdminSummary() {
-        ExtendedMockito.doReturn(true)
-                .when(() -> NonSdkApiWrapper.shouldShowAdminRestrictedSummary());
-        String adminRestricted = "Blocked by IT policy";
-        when(mMockContext.getString(R.string.wifitrackerlib_policy_restricted_network))
-                .thenReturn(adminRestricted);
-        PasspointWifiEntry entry = spy(new PasspointWifiEntry(mMockInjector, mTestHandler,
-                getPasspointConfiguration(), mMockWifiManager, false /* forSavedNetworksPage */));
-        doReturn(true).when(entry).hasAdminRestrictions();
-        doReturn(CONNECTED_STATE_CONNECTED).when(entry).getConnectedState();
-
-        assertThat(entry.getSummary()).isNotEqualTo(adminRestricted);
-    }
-
-    @Test
-    public void testGetSummary_hasAdminRestrictions_forSavedNetworksPage_noAdminSummary() {
-        String adminRestricted = "Blocked by IT policy";
-        when(mMockContext.getString(R.string.wifitrackerlib_policy_restricted_network))
-                .thenReturn(adminRestricted);
-        PasspointWifiEntry entry = spy(new PasspointWifiEntry(mMockInjector, mTestHandler,
-                getPasspointConfiguration(), mMockWifiManager, true /* forSavedNetworksPage */));
-        doReturn(true).when(entry).hasAdminRestrictions();
-
-        assertThat(entry.getSummary()).isNotEqualTo(adminRestricted);
     }
 
     @Test

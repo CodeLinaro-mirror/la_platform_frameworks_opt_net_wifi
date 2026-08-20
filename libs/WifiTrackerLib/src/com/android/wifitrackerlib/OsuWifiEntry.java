@@ -110,9 +110,7 @@ class OsuWifiEntry extends WifiEntry {
     @Override
     public synchronized String getSummary(boolean concise) {
         if (hasAdminRestrictions()) {
-            return NonSdkApiWrapper.shouldShowAdminRestrictedSummary()
-                    ? mContext.getString(R.string.wifitrackerlib_policy_restricted_network)
-                    : mContext.getString(R.string.wifitrackerlib_admin_restricted_network);
+            return mContext.getString(R.string.wifitrackerlib_admin_restricted_network);
         }
 
         // TODO(b/70983952): Add verbose summary
