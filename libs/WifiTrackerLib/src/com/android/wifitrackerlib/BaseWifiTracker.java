@@ -69,6 +69,7 @@ import androidx.lifecycle.OnLifecycleEvent;
 import java.lang.ref.WeakReference;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -144,11 +145,20 @@ public class BaseWifiTracker {
             if (WifiManager.WIFI_STATE_CHANGED_ACTION.equals(action)) {
                 mInjector.cacheWifiState(intent.getIntExtra(
                         WifiManager.EXTRA_WIFI_STATE, WifiManager.WIFI_STATE_DISABLED));
+                if (mInjector.getCachedWifiState() == WifiManager.WIFI_STATE_ENABLED) {
+                    mScanResultUpdater.update(
+                            filterStaleScanResults(mWifiManager.getScanResults()));
+                }
                 mScanner.onWifiStateChanged(
                         mInjector.getCachedWifiState() == WifiManager.WIFI_STATE_ENABLED);
                 notifyOnWifiStateChanged();
                 handleWifiStateChangedAction();
             } else if (WifiManager.SCAN_RESULTS_AVAILABLE_ACTION.equals(action)) {
+                boolean scanSucceeded = intent.getBooleanExtra(
+                        WifiManager.EXTRA_RESULTS_UPDATED, true);
+                if (scanSucceeded) {
+                    mScanResultUpdater.update(mWifiManager.getScanResults());
+                }
                 handleScanResultsAvailableAction(intent);
             } else if (WifiManager.CONFIGURED_NETWORKS_CHANGED_ACTION.equals(action)) {
                 handleConfiguredNetworksChangedAction(intent);
@@ -176,6 +186,7 @@ public class BaseWifiTracker {
     protected final PowerManager mPowerManager;
     protected final Handler mMainHandler;
     protected final Handler mWorkerHandler;
+    protected final long mMaxScanAgeMillis;
     protected final long mScanIntervalMillis;
     protected final ScanResultUpdater mScanResultUpdater;
 
@@ -346,6 +357,10 @@ public class BaseWifiTracker {
                 @Override
                 public void onWifiStateChanged() {
                     mInjector.cacheWifiState(mWifiManager.getWifiState());
+                    if (mInjector.getCachedWifiState() == WifiManager.WIFI_STATE_ENABLED) {
+                        mScanResultUpdater.update(
+                                filterStaleScanResults(mWifiManager.getScanResults()));
+                    }
                     mScanner.onWifiStateChanged(
                             mInjector.getCachedWifiState() == WifiManager.WIFI_STATE_ENABLED);
                     notifyOnWifiStateChanged();
@@ -357,11 +372,12 @@ public class BaseWifiTracker {
         }
         mMainHandler = mainHandler;
         mWorkerHandler = workerHandler;
+        mMaxScanAgeMillis = maxScanAgeMillis;
         mScanIntervalMillis = scanIntervalMillis;
         mListener = listener;
         mTag = tag;
 
-        mScanResultUpdater = new ScanResultUpdater(clock, maxScanAgeMillis);
+        mScanResultUpdater = new ScanResultUpdater(maxScanAgeMillis, scanIntervalMillis);
         mScanner = new BaseWifiTracker.Scanner(workerHandler.getLooper());
 
         mLifecycle = new WeakReference<>(lifecycle);
@@ -450,6 +466,10 @@ public class BaseWifiTracker {
         }
         mScanner.onStart();
         mWorkerHandler.post(() -> {
+            if (mWifiManager.getWifiState() != WifiManager.WIFI_STATE_DISABLED) {
+                mScanResultUpdater.update(
+                        filterStaleScanResults(mWifiManager.getScanResults()));
+            }
             handleOnStart();
             mIsInitialized = true;
         });
@@ -794,8 +814,7 @@ public class BaseWifiTracker {
                     }
                     // Fake a SCAN_RESULTS_AVAILABLE_ACTION. The results should already be populated
                     // in mScanResultUpdater, which is the source of truth for the child classes.
-                    mScanResultUpdater.onScanResultsAvailable(
-                            scanResults, true /* scanSucceeded */);
+                    mScanResultUpdater.update(scanResults);
                     handleScanResultsAvailableAction(
                             new Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
                                     .putExtra(WifiManager.EXTRA_RESULTS_UPDATED, true));
@@ -987,6 +1006,25 @@ public class BaseWifiTracker {
         if (mListener != null) {
             mMainHandler.post(mListener::onScanRequested);
         }
+    }
+
+    /**
+     * Filters out scan results that are older than maxScanAgeMillis. Used specifically for
+     * cold-start / initial polling when starting or returning from background.
+     */
+    @NonNull
+    protected List<ScanResult> filterStaleScanResults(@Nullable List<ScanResult> scanResults) {
+        if (scanResults == null) {
+            return Collections.emptyList();
+        }
+        final long nowMs = mInjector.getClock().millis();
+        List<ScanResult> filtered = new ArrayList<>(scanResults.size());
+        for (ScanResult scan : scanResults) {
+            if (nowMs - (scan.timestamp / 1000) <= mMaxScanAgeMillis) {
+                filtered.add(scan);
+            }
+        }
+        return filtered;
     }
 
     /**

@@ -341,7 +341,7 @@ public class WifiPickerTracker extends BaseWifiTracker {
 
         // Update scan results after refreshing the connection info above, or else the old WifiInfo
         // rssi will prevent the previously connected network from being removed on scan empty.
-        conditionallyUpdateScanResults(true /* pollScans */, true /* timeoutScans */);
+        conditionallyUpdateScanResults();
 
         notifyOnNumSavedNetworksChanged();
         notifyOnNumSavedSubscriptionsChanged();
@@ -352,9 +352,8 @@ public class WifiPickerTracker extends BaseWifiTracker {
     @Override
     protected void handleScanResultsAvailableAction(@NonNull Intent intent) {
         checkNotNull(intent, "Intent cannot be null!");
-        boolean scanSucceeded = intent.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, true);
-        conditionallyUpdateScanResults(
-                scanSucceeded /* pollScans */, scanSucceeded /* timeoutScans */);
+
+        conditionallyUpdateScanResults();
         updateWifiEntries(WIFI_ENTRIES_CHANGED_REASON_SCAN_RESULTS);
     }
 
@@ -372,7 +371,7 @@ public class WifiPickerTracker extends BaseWifiTracker {
         updateWifiConfigurationsInternal();
         updatePasspointConfigurations(mWifiManager.getPasspointConfigurations());
         // Update scans since config changes may result in different entries being shown.
-        conditionallyUpdateScanResults(false /* pollScans */, false /* timeoutScans */);
+        conditionallyUpdateScanResults();
         notifyOnNumSavedNetworksChanged();
         notifyOnNumSavedSubscriptionsChanged();
         updateWifiEntries();
@@ -1164,10 +1163,10 @@ public class WifiPickerTracker extends BaseWifiTracker {
 
     /**
      * Conditionally updates the WifiEntry scan results based on the current wifi state and
-     * whether the last scan succeeded or not.
+     * scan results in ScanResultUpdater.
      */
     @WorkerThread
-    private void conditionallyUpdateScanResults(boolean pollScans, boolean timeoutScans) {
+    private void conditionallyUpdateScanResults() {
         if (mWifiManager.getWifiState() == WifiManager.WIFI_STATE_DISABLED) {
             updateStandardWifiEntryScans(Collections.emptyList());
             updateSuggestedWifiEntryScans(Collections.emptyList());
@@ -1182,9 +1181,6 @@ public class WifiPickerTracker extends BaseWifiTracker {
             return;
         }
 
-        final List<ScanResult> newScanResults = pollScans ? mWifiManager.getScanResults()
-                : Collections.emptyList();
-        mScanResultUpdater.onScanResultsAvailable(newScanResults, timeoutScans);
         List<ScanResult> scanResults = mScanResultUpdater.getScanResults();
         updateStandardWifiEntryScans(scanResults);
         updateSuggestedWifiEntryScans(scanResults);

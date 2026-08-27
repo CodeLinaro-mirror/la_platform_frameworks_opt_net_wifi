@@ -471,15 +471,13 @@ public class WifiPickerTrackerTest {
         mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
                 new Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION));
 
-        // Advance clock to max scan age. Entries should still be valid.
-        when(mMockClock.millis()).thenReturn(START_MILLIS + MAX_SCAN_AGE_MILLIS);
+        // Entries survive 1 missed scan (generation 2)
+        when(mMockWifiManager.getScanResults()).thenReturn(Collections.emptyList());
         mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
                 new Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION));
         assertThat(wifiPickerTracker.getWifiEntries()).isNotEmpty();
 
-
-        // Advance the clock to time out old entries
-        when(mMockClock.millis()).thenReturn(START_MILLIS + MAX_SCAN_AGE_MILLIS + 1);
+        // Evicted after max scan generations (2 scans)
         mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
                 new Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION));
 
@@ -488,8 +486,7 @@ public class WifiPickerTrackerTest {
     }
 
     /**
-     * Tests that a failed scan will result in extending the max scan age by the scan interval.
-     * This is to allow the WifiEntry list to stay stable and not clear out if a single scan fails.
+     * Tests that a failed scan will not evict cached scan results, and entries are retained.
      */
     @Test
     public void testGetWifiEntries_wifiNetworkEntries_useOldEntriesOnFailedScan() {
@@ -511,8 +508,7 @@ public class WifiPickerTrackerTest {
         verify(mMockWifiManager, times(2)).getScanResults();
         final List<WifiEntry> previousEntries = wifiPickerTracker.getWifiEntries();
 
-        // Advance the clock to time out old entries and simulate failed scan
-        when(mMockClock.millis()).thenReturn(START_MILLIS + MAX_SCAN_AGE_FOR_FAILED_SCAN_MS);
+        // Simulate failed scan
         mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
                 new Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
                         .putExtra(WifiManager.EXTRA_RESULTS_UPDATED, false));
@@ -522,11 +518,18 @@ public class WifiPickerTrackerTest {
         assertThat(previousEntries).containsExactlyElementsIn(wifiPickerTracker.getWifiEntries());
         verify(mMockWifiManager, times(2)).getScanResults();
 
+        // 1st successful empty scan -> entries still kept (survive 1 generation)
+        when(mMockWifiManager.getScanResults()).thenReturn(Collections.emptyList());
+        mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
+                new Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
+                        .putExtra(WifiManager.EXTRA_RESULTS_UPDATED, true));
+        assertThat(previousEntries).containsExactlyElementsIn(wifiPickerTracker.getWifiEntries());
+
+        // 2nd successful empty scan -> entries timed out / evicted after max scan generations
         mBroadcastReceiverCaptor.getValue().onReceive(mMockContext,
                 new Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
                         .putExtra(WifiManager.EXTRA_RESULTS_UPDATED, true));
 
-        // Successful scan should time out old entries.
         assertThat(wifiPickerTracker.getWifiEntries()).isEmpty();
     }
 
